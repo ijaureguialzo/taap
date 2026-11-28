@@ -165,6 +165,13 @@ class AgentManager
                 'taap.runtime' => $agent->runtime->value,
                 'taap.owner' => (string) $agent->owner_id,
                 'taap.instance' => (string) config('taap.instance', 'default'),
+                // Agrupación en la vista de contenedores de Docker Desktop:
+                // los agentes aparecen bajo la carpeta propia `taap-agents`
+                // (separados de la clave `taap` de la pila). El filtro del
+                // Makefile (`com.docker.compose.project=taap-agents`)
+                // selecciona exactamente ese lote.
+                'com.docker.compose.project' => 'taap-agents',
+                'com.docker.compose.service' => 'agent',
             ],
             // Redes custom (taap-internal) no tienen ruta al host; se
             // añade un alias extra para que los agentes alcancen el proxy
