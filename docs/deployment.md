@@ -275,11 +275,15 @@ Si el endpoint corre en el host (router local), usa como URL base
 
 Notas de operación:
 
-- **Internet por agente**: el interruptor de Internet no da salida libre;
-  el egress siempre es por squid con allowlist de hosts de modelos (D5).
-  Para que un agente alcance un host extra, se añade a la allowlist del
-  egress (el orquestador regenera el fragmento ACL automáticamente a partir
-  de los endpoints de proveedor registrados).
+- **Internet por agente**: el interruptor de Internet actúa como puerta
+  maestra del egress por proxy squid. Con Internet **apagado**, el agente
+  solo alcanza hosts de modelo, aunque tenga sitios en su lista. Con
+  Internet **encendido**, el agente puede alcanzar hosts de modelo + los
+  sitios de su lista (hostnames), o cualquier sitio si la lista contiene
+  `*` como única entrada. Los sitios se editan en la ficha del agente
+  (Configuración → «Sitios permitidos»), la API (`allowed_sites`) o la app
+  iOS, y el orquestador reescribe el fragmento ACL y ejecuta
+  `squid -k reconfigure` al guardar.
 - **Aprobaciones**: los comandos `bash` del agente Pi piden confirmación
   (extensión `taap-approval`); se responden desde la web o la app (y por API:
   `POST /api/v1/agents/{id}/approvals/{id}`).
@@ -411,7 +415,7 @@ las sesiones se reanudan, no se pierden.
 |---|---|
 | Agente `offline` tras `docker compose down/up` | Normal los primeros 30 s: el bridge re-adjunta solo. Si persiste, `make logs` |
 | El modelo no responde desde un agente | Comprueba el endpoint: `curl <url>/models` desde el host; para routers locales, la URL debe ser `host.docker.internal` |
-| Egress 403 para un host | El host no está en la allowlist de squid (solo hosts de modelos) |
+| Egress 403 para un host | El host no está en la allowlist de ese agente (solo hosts de modelos + los sitios de tu lista) |
 | WSS no conecta (web o iOS) | Comprueba que el host resuelve `ws.taap.test` (o el `FQDN_WS` configurado), que el certificado lo cubre y que `TAAP_PUBLIC_HOST`/`TAAP_PUBLIC_SCHEME`/`TAAP_REVERB_PUBLIC_PORT` apuntan a donde debe; en solo LAN usa la IP + `http` + `TAAP_WS_PORT` (ver «Endpoints públicos») |
 | CSS/JS no cargan (página en blanco, contenido mixto en la consola) | La página es https pero los assets salen http: `TAAP_FORCE_HTTPS=true` en `deploy/.env` y `make build && make up` (ver «Endpoints públicos»); si usas caché de config, regénerala (`php artisan config:cache`) |
 | Aprobación nunca aparece | El modelo no invocó la herramienta (modelos pequeños dudan): reenvía el mensaje |

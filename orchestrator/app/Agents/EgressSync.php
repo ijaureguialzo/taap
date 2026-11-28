@@ -9,10 +9,18 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Sincroniza el fragmento de ACLs del proxy squid (design.md D5):
+ * Sincroniza el fragmento de ACLs del proxy squid (design D5/D3):
  *   - taap_agents:   todas las IPs de agentes (activos o no; inofensivo)
- *   - taap_internet: solo las de agentes con internet_enabled
  *   - model_hosts:   hosts de los endpoints de los providers de modelo
+ *   - por agente:    ACL + reglas http_access para los sitios permitidos
+ *                    (solo si internet_enabled: apagado => la lista se ignora)
+ *
+ * La puerta maestra internet_enabled gatea la lista de sitios por agente
+ * (per-agent-egress-allowlist):
+ *   - apagado          -> ningun sitio extra (solo hosts de modelo)
+ *   - encendido + vacio -> ningun sitio extra
+ *   - ["*"]            -> cualquier sitio
+ *   - lista            -> solo esos sitios (+ hosts de modelo)
  *
  * Escribe el fichero en el volumen compartido y `squid -k reconfigure`.
  */
@@ -29,22 +37,21 @@ class EgressSync
 
     public function sync(): void
     {
-        $agents = Agent::where('ip', '!=', '')->get();
-        $allIps = $agents->pluck('ip')->all();
-        $internetIps = $agents
-            ->filter(fn (Agent $a) => $a->internet_enabled && $a->status->isRunning())
-            ->pluck('ip')
-            ->all();
+        // Agentes con IP fija: sin ella no podemos generar reglas por IP.
+        $agents = Agent::where('ip', '!=', '')->orderBy('id')->get();
 
         $lines = [];
+
+        $allIps = $agents->pluck('ip')->all();
         $lines[] = count($allIps) > 0
             ? 'acl taap_agents src '.implode(' ', $allIps)
             : 'acl taap_agents src 127.0.0.1';
-        $lines[] = count($internetIps) > 0
-            ? 'acl taap_internet src '.implode(' ', $internetIps)
-            : 'acl taap_internet src 127.0.0.1';
 
         $lines[] = $this->modelHostsLines();
+
+        foreach ($agents as $agent) {
+            $lines = array_merge($lines, $this->agentLines($agent));
+        }
 
         try {
             $aclFile = $this->aclFile();
@@ -61,6 +68,45 @@ class EgressSync
         } catch (\Throwable $e) {
             Log::warning("egress-sync: reconfigure sin efecto (¿egress fuera?): {$e->getMessage()}");
         }
+    }
+
+    /**
+     * ACLs y reglas de acceso para el allowlist de sitios de un agente.
+     *
+     * @return list<string>
+     */
+    protected function agentLines(Agent $agent): array
+    {
+        if (! $agent->internet_enabled) {
+            return []; // puerta maestra cerrada: la lista se ignora
+        }
+
+        $sites = $agent->allowedSites();
+        if ($sites === []) {
+            return [];
+        }
+
+        $id = $agent->id;
+        $lines = [
+            'acl agent_'.$id.' src '.$agent->ip,
+        ];
+
+        if ($sites === ['*']) {
+            // Cualquier sitio: 1 regla en vez de ACLs por host.
+            $lines[] = 'http_access allow agent_'.$id;
+
+            return $lines;
+        }
+
+        $escaped = array_map(fn (string $s) => preg_quote($s, '/'), $sites);
+        $lines[] = 'acl agent_'.$id.'_sites_url url_regex ^https?://('.implode('|', $escaped).')([:]\\d+)?($|/)';
+        $lines[] = 'acl agent_'.$id.'_sites_dns dstdomain '.implode(' ', array_map(fn (string $s) => '.'.$s, $sites));
+        // http normal (url_regex) y HTTPS vía CONNECT (dstdomain: squid no
+        // aplica url_regex a CONNECT).
+        $lines[] = 'http_access allow agent_'.$id.' agent_'.$id.'_sites_url';
+        $lines[] = 'http_access allow agent_'.$id.' agent_'.$id.'_sites_dns connect_m';
+
+        return $lines;
     }
 
     protected function modelHostsLines(): string
