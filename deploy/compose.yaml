@@ -28,7 +28,12 @@ services:
     volumes:
       - taap_pgdata:/var/lib/postgresql/data
     networks:
-      - taap-internal
+      # IP fijo: sin ella, al recrear postgres (p. ej. tras `down`) lo
+      # primero que entra en la red captura 10.163.3.2 de egress y el
+      # egress no arranca ("Address already in use"; el orden de attach
+      # decide). Mismo motivo que queue (.9) y traefik (.20).
+      taap-internal:
+        ipv4_address: 10.163.3.3
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-taap} -d ${DB_NAME:-taap}"]
       interval: 5s
