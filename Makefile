@@ -16,8 +16,8 @@ env: ## Crea deploy/.env a partir del ejemplo si no existe
 build: ## Construye las imágenes (orquestador + egress)
 	$(COMPOSE) build
 
-up: ## Arranca la pila en segundo plano
-	$(COMPOSE) up -d
+up: ## Arranca la pila en segundo plano (y espera a que todos los servicios sean healthy)
+	$(COMPOSE) up -d --wait
 
 seed: ## Siembra la BD (solo 1ª vez: admin + proveedor/modelo de ejemplo)
 	$(COMPOSE) exec -T orchestrator php artisan db:seed --force
