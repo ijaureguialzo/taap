@@ -3,7 +3,9 @@
 namespace App\Livewire\Agents;
 
 use App\Agents\AgentManager;
+use App\Agents\EgressSync;
 use App\Services\AuditLogger;
+use App\Support\AllowedSites;
 use Illuminate\Support\Facades\DB;
 use App\Agents\Timeline;
 use App\Enums\AgentStatus;
@@ -26,6 +28,8 @@ class Detail extends Component
     public string $system_prompt = '';
 
     public bool $internet_enabled = false;
+
+    public string $allowed_sites_text = '';
 
     public bool $auto_restart = false;
 
@@ -96,6 +100,7 @@ class Detail extends Component
         $this->agent = $agent;
         $this->system_prompt = (string) $agent->system_prompt;
         $this->internet_enabled = $agent->internet_enabled;
+        $this->allowed_sites_text = implode("\n", $agent->allowedSites());
         $this->auto_restart = $agent->auto_restart;
         $this->model_id = $agent->model_id;
         $this->liveStatus = $agent->status->value;
@@ -142,15 +147,42 @@ class Detail extends Component
             'model_id' => ['nullable', 'exists:models,id'],
         ]);
 
+        // Allowlist de sitios por agente (per-agent-egress-allowlist):
+        // normalizada y validada con la misma regla que la API.
+        $sitesResult = AllowedSites::validate($this->allowed_sites_text);
+        if ($sitesResult['errors'] !== []) {
+            $this->addError('allowed_sites_text', implode(' ', $sitesResult['errors']));
+
+            return;
+        }
+        $newSites = $sitesResult['sites'];
+        $oldSites = $this->agent->allowedSites();
+
         $configChanged = $this->agent->system_prompt !== ($this->system_prompt ?: null)
             || $this->agent->model_id !== ($this->model_id ?? null);
 
-        $this->agent->system_prompt = $this->system_prompt ?: null;
-        $this->agent->auto_restart = $this->auto_restart;
-        if (($this->model_id ?? 0) > 0) {
-            $this->agent->model_id = $this->model_id;
-        }
-        $this->agent->save();
+        $sitesChanged = $oldSites !== $newSites;
+        $user = Auth::user();
+
+        DB::transaction(function () use ($newSites, $oldSites, $sitesChanged, $user) {
+            $agent = $this->agent;
+            $agent->system_prompt = $this->system_prompt ?: null;
+            $agent->auto_restart = $this->auto_restart;
+            if (($this->model_id ?? 0) > 0) {
+                $agent->model_id = $this->model_id;
+            }
+            $agent->allowed_sites = $newSites;
+            $agent->internet_enabled = $this->internet_enabled;
+            $agent->save();
+
+            // Auditoria solo a admins (mismo patron que agent.destroyed)
+            if ($user->isAdmin() && $sitesChanged) {
+                app(AuditLogger::class)->log($user, 'agent.sites.changed', 'agent', (string) $agent->id, [
+                    'previous' => $oldSites,
+                    'new' => $newSites,
+                ]);
+            }
+        });
 
         // Model/prompt changed: the agent applies it without losing the
         // session (Pi/Hermes restart + resume; Claude on the next turn).
@@ -158,16 +190,8 @@ class Detail extends Component
             BridgeApplyConfig::dispatch($this->agent->id);
         }
 
-        // Si cambia el internet: hay que recrear el contenedor (red de egress).
-        if ($this->internet_enabled !== $this->agent->internet_enabled) {
-            $this->agent->internet_enabled = $this->internet_enabled;
-            $this->agent->save();
-            try {
-                $this->agent = app(AgentManager::class)->provision($this->agent);
-            } catch (\Throwable $e) {
-                session()->flash('error', $e->getMessage());
-            }
-        }
+        // Reconfigurar el egress: no hace falta recrear el contenedor.
+        app(EgressSync::class)->sync();
 
         session()->flash('success', __('actions.save'));
     }

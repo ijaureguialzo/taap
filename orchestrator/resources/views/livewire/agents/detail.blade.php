@@ -193,6 +193,19 @@
                             <input class="form-check-input" type="checkbox" wire:model="internet_enabled" id="d-internet">
                             <label class="form-check-label small" for="d-internet">{{ __('agents.internet') }}</label>
                         </div>
+                        <div class="mb-2">
+                            <label class="form-label small" for="d-allowed-sites">{{ __('agents.allowed_sites') }}</label>
+                            <textarea id="d-allowed-sites" wire:model="allowed_sites_text" rows="3"
+                                      class="form-control form-control-sm" placeholder="example.com"
+                                      @if (! $internet_enabled) disabled @endif></textarea>
+                            <small class="text-muted">{{ __('agents.allowed_sites_hint') }}</small>
+                            @if (! $internet_enabled)
+                                <small class="text-muted d-block">{{ __('agents.allowed_sites_ignored') }}</small>
+                            @endif
+                            @error('allowed_sites_text')
+                                <small class="text-danger d-block">{{ $message }}</small>
+                            @enderror
+                        </div>
                         <div class="form-check form-switch mb-3">
                             <input class="form-check-input" type="checkbox" wire:model="auto_restart" id="d-restart">
                             <label class="form-check-label small" for="d-restart">{{ __('agents.auto_restart') }}</label>
