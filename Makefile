@@ -4,7 +4,7 @@
 COMPOSE = docker compose -f deploy/compose.yaml -f deploy/compose.traefik.yaml
 DEPLOY_ENV = deploy/.env
 
-.PHONY: help env build up seed down ps logs test lint images shell clean certs
+.PHONY: help env build up seed down ps logs test lint images shell clean certs agents-start agents-stop agents-delete
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -48,6 +48,39 @@ images: ## Construye las imágenes de agentes (Pi, Hermes, Claude, Codex, OpenCo
 
 shell: ## Shell en el orquestador
 	$(COMPOSE) exec orchestrator sh
+
+# Label Compose que pone el orquestador en los contenedores de agentes
+# (specFor, agents-compose-project-grouping): carpeta propia en Docker
+# Desktop + filtro unico para los targets de agentes. Los contenedores
+# legacy (sin esta etiqueta) no se tocan.
+AGENT_LABEL_FILTER = --filter label=com.docker.compose.project=taap-agents
+
+agents-start: ## Arranca todos los contenedores de agentes etiquetados
+	@IDS=$$(docker ps -aq $(AGENT_LABEL_FILTER)); \
+	if [ -z "$$IDS" ]; then \
+		echo "agents-start: sin contenedores de agentes etiquetados (nada que arrancar)"; \
+	else \
+		echo "agents-start: arrancando $$(echo "$$IDS" | wc -w | tr -d " ") contenedor(es)"; \
+		docker start $$IDS; \
+	fi
+
+agents-stop: ## Detiene todos los contenedores de agentes etiquetados (datos intactos)
+	@IDS=$$(docker ps -aq $(AGENT_LABEL_FILTER)); \
+	if [ -z "$$IDS" ]; then \
+		echo "agents-stop: sin contenedores de agentes etiquetados (nada que detener)"; \
+	else \
+		echo "agents-stop: deteniendo $$(echo "$$IDS" | wc -w | tr -d " ") contenedor(es)"; \
+		docker stop $$IDS; \
+	fi
+
+agents-delete: ## Elimina todos los contenedores de agentes etiquetados (datos intactos)
+	@IDS=$$(docker ps -aq $(AGENT_LABEL_FILTER)); \
+	if [ -z "$$IDS" ]; then \
+		echo "agents-delete: sin contenedores de agentes etiquetados (nada que eliminar)"; \
+	else \
+		echo "agents-delete: eliminando $$(echo "$$IDS" | wc -w | tr -d " ") contenedor(es) (binds y volúmenes intactos)"; \
+		docker rm -f $$IDS; \
+	fi
 
 clean: ## Para la pila y elimina volúmenes (¡BORRA DATOS!)
 	$(COMPOSE) down -v
