@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Agents\AgentManager;
+use App\Agents\EgressSync;
 use App\Enums\AgentStatus;
 use App\Models\Agent;
 use App\Models\Model;
@@ -47,6 +48,12 @@ class AgentsTest extends TestCase
         // La cola va fake: BridgeApplyConfig no aplica config contra un
         // contenedor que no existe en el entorno de test.
         Queue::fake();
+
+        // Egress: mock para que el update no escriba el fragmento ni ejecute
+        // docker (el test de sync en update verifica directamente).
+        $this->syncMock = $this->createMock(EgressSync::class);
+        $this->syncMock->expects($this->any())->method('sync');
+        $this->app->instance(EgressSync::class, $this->syncMock);
     }
 
     protected function provider(string $type, string $name): ModelProvider
@@ -169,6 +176,125 @@ class AgentsTest extends TestCase
         $this->assertSame($mTwo->id, $agent->model_id);
     }
 
+    /* ---------- allowed_sites ---------- */
+
+    public function test_store_accepts_and_persists_allowed_sites(): void
+    {
+        $this->postJson('/api/v1/agents', [
+            'name' => 'con-sitios',
+            'runtime' => 'pi',
+            'internet_enabled' => true,
+            'allowed_sites' => ['github.com', 'example.com', 'github.com'],
+        ])->assertCreated();
+
+        // Normalizado: dedupe + ordenados
+        $this->assertSame(['example.com', 'github.com'], Agent::first()->allowedSites());
+    }
+
+    public function test_store_rejects_invalid_sites(): void
+    {
+        $this->postJson('/api/v1/agents', [
+            'name' => 'bad',
+            'runtime' => 'pi',
+            'allowed_sites' => ['not a host', 'https://example.com'],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['allowed_sites']);
+
+        $this->assertDatabaseCount('agents', 0);
+    }
+
+    public function test_update_persists_and_exposes_allowed_sites(): void
+    {
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'status' => AgentStatus::Offline,
+        ]);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'allowed_sites' => ['example.com', 'github.com'],
+        ])->assertOk()->assertJsonPath('agent.allowed_sites', ['example.com', 'github.com']);
+
+        $this->assertSame(['example.com', 'github.com'], $agent->refresh()->allowedSites());
+    }
+
+    public function test_update_rejects_wildcard_with_other_sites(): void
+    {
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'status' => AgentStatus::Offline,
+        ]);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'allowed_sites' => ['*', 'example.com'],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['allowed_sites']);
+
+        $this->assertSame([], $agent->refresh()->allowedSites());
+    }
+
+    public function test_update_does_not_recreate_container_on_internet_toggle(): void
+    {
+        // Sin provision: el cambio de Internet ya no recrea el contenedor.
+        $manager = $this->createMock(AgentManager::class);
+        $manager->expects($this->never())->method('provision');
+        $this->app->instance(AgentManager::class, $manager);
+
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'status' => AgentStatus::Offline,
+        ]);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'internet_enabled' => true,
+        ])->assertOk();
+
+        $this->assertTrue($agent->refresh()->internet_enabled);
+    }
+
+    public function test_update_audits_site_change_for_admins(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin, 'sanctum');
+
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'status' => AgentStatus::Offline,
+        ]);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'allowed_sites' => ['example.com'],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('audit_log', [
+            'actor_id' => $admin->id,
+            'action' => 'agent.sites.changed',
+            'target_type' => 'agent',
+            'target_id' => (string) $agent->id,
+        ]);
+    }
+
+    public function test_update_does_not_audit_for_non_admins(): void
+    {
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'status' => AgentStatus::Offline,
+        ]);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'allowed_sites' => ['example.com'],
+        ])->assertOk();
+
+        $this->assertDatabaseMissing('audit_log', ['action' => 'agent.sites.changed']);
+    }
+
     /* ---------- fs_mounts (shared-filesystem 9.1) ---------- */
 
     public function test_store_with_fs_mounts_syncs_them(): void
@@ -250,5 +376,25 @@ class AgentsTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors(['fs_mounts.0.path', 'fs_mounts.0.mode']);
 
         $this->assertDatabaseCount('agents', 0);
+    }
+
+    /* ---------- egress reconfigure ---------- */
+
+    public function test_update_triggers_egress_sync_with_new_sites(): void
+    {
+        $sync = $this->createMock(EgressSync::class);
+        $sync->expects($this->once())->method('sync');
+        $this->app->instance(EgressSync::class, $sync);
+
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'status' => AgentStatus::Offline,
+        ]);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'allowed_sites' => ['example.com'],
+        ])->assertOk();
     }
 }

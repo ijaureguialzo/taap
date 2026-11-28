@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Agents\AgentManager;
 use App\Agents\ConfigRenderer;
+use App\Support\AllowedSites;
 use App\Agents\EgressSync;
 use App\Agents\QuotaExceededException;
 use App\Enums\AgentRuntime;
@@ -46,6 +47,11 @@ class AgentController extends Controller
             'model_id' => ['nullable', 'integer', 'exists:models,id', fn ($attribute, $value, Closure $fail) => $this->assertModelFormatCompatible($request, $value, $request->input('runtime'), $fail)],
             'system_prompt' => ['nullable', 'string', 'max:20000'],
             'internet_enabled' => ['boolean'],
+            'allowed_sites' => ['nullable', 'array', function ($attribute, $value, Closure $fail) {
+                foreach (AllowedSites::validate($value)['errors'] as $error) {
+                    $fail($error);
+                }
+            }],
             'working_dir' => ['nullable', 'string', 'max:255'],
             'mcp_server_ids' => ['array'],
             'mcp_server_ids.*' => ['integer', 'exists:mcp_servers,id'],
@@ -70,6 +76,7 @@ class AgentController extends Controller
             'model_id' => $data['model_id'] ?? null,
             'system_prompt' => $data['system_prompt'] ?? null,
             'internet_enabled' => (bool) ($data['internet_enabled'] ?? false),
+            'allowed_sites' => AllowedSites::assertValid($data['allowed_sites'] ?? null),
             'working_dir' => $data['working_dir'] ?? null,
             'image' => config('taap.runtimes.'.$data['runtime'].'.image'),
             'status' => AgentStatus::Offline,
@@ -114,6 +121,11 @@ class AgentController extends Controller
             'model_id' => ['nullable', 'integer', 'exists:models,id', fn ($attribute, $value, Closure $fail) => $this->assertModelFormatCompatible($request, $value, $agent->runtime, $fail)],
             'system_prompt' => ['nullable', 'string', 'max:20000'],
             'internet_enabled' => ['boolean'],
+            'allowed_sites' => ['nullable', 'array', function ($attribute, $value, Closure $fail) {
+                foreach (AllowedSites::validate($value)['errors'] as $error) {
+                    $fail($error);
+                }
+            }],
             'auto_restart' => ['boolean'],
             'working_dir' => ['nullable', 'string', 'max:255'],
             'mcp_server_ids' => ['array'],
@@ -125,21 +137,23 @@ class AgentController extends Controller
             'fs_mounts.*.mode' => ['required_with:fs_mounts', Rule::in(FsMountMode::values())],
         ]);
 
-        $configChanged = false;
+        $current = $request->user();
+        $oldSites = $agent->allowedSites();
+        $newSites = array_key_exists('allowed_sites', $data) && $data['allowed_sites'] !== null
+            ? AllowedSites::validate($data['allowed_sites'])['sites']
+            : $oldSites;
+        $sitesChanged = $oldSites !== $newSites;
 
-        if (array_key_exists('internet_enabled', $data) && $data['internet_enabled'] !== $agent->internet_enabled) {
-            // La red de egress solo se cambia al recrear el contenedor
-            $agent->internet_enabled = $data['internet_enabled'];
-            $agent->auto_restart = $data['auto_restart'] ?? $agent->auto_restart;
-            $agent = $this->manager->provision($agent);
-        } else {
+        DB::transaction(function () use ($agent, $data, $current, $oldSites, $newSites, $sitesChanged) {
             $agent->fill([
                 'name' => $data['name'] ?? $agent->name,
                 'description' => $data['description'] ?? $agent->description,
                 'model_id' => $data['model_id'] ?? $agent->model_id,
                 'system_prompt' => $data['system_prompt'] ?? $agent->system_prompt,
+                'internet_enabled' => $data['internet_enabled'] ?? $agent->internet_enabled,
                 'auto_restart' => $data['auto_restart'] ?? $agent->auto_restart,
                 'working_dir' => $data['working_dir'] ?? $agent->working_dir,
+                'allowed_sites' => $newSites,
             ]);
             $agent->save();
 
@@ -149,14 +163,21 @@ class AgentController extends Controller
                 $agent->mcpServers()->sync(collect($mcpIds)->mapWithKeys(fn (int $id) => [$id => []])->all());
             }
 
-            // Los mounts cambian el spec del contenedor: se aplica el flujo
-            // 6.5 (recrea si cambian; la sesion se conserva en el volumen).
-            if (array_key_exists('fs_mounts', $data)) {
-                $this->syncFsMounts($agent, $data['fs_mounts']);
-                $this->manager->restart($agent);
+            // Auditoria solo a admins (mismo patron que agent.destroyed)
+            if ($current?->isAdmin() && $sitesChanged) {
+                app(AuditLogger::class)->log($current, 'agent.sites.changed', 'agent', (string) $agent->id, [
+                    'previous' => $oldSites,
+                    'new' => $newSites,
+                ]);
             }
+        });
 
-            $configChanged = true;
+        // Los mounts cambian el spec del contenedor: se aplica el flujo
+        // 6.5 (recrea si cambian; la sesion se conserva en el volumen). El
+        // restart ocurre fuera de la transaccion de mutacion.
+        if (array_key_exists('fs_mounts', $data)) {
+            $this->syncFsMounts($agent, $data['fs_mounts']);
+            $this->manager->restart($agent);
         }
 
         // Re-renderiza la config nativa y la aplica sin perder la sesion
@@ -305,6 +326,7 @@ class AgentController extends Controller
                 'provider' => $agent->model->provider?->name,
             ] : null,
             'internet_enabled' => $agent->internet_enabled,
+            'allowed_sites' => $agent->allowedSites(),
             'auto_restart' => $agent->auto_restart,
             'system_prompt' => $full ? $agent->system_prompt : null,
             'working_dir' => $agent->working_dir,
