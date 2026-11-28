@@ -33,7 +33,7 @@ class Agent extends Model
     protected $fillable = [
         'owner_id', 'name', 'description', 'runtime', 'status', 'container_name',
         'container_id', 'ip', 'image', 'internet_enabled', 'auto_restart', 'model_id',
-        'system_prompt', 'working_dir', 'config', 'last_active_at', 'started_at',
+        'system_prompt', 'working_dir', 'config', 'allowed_sites', 'last_active_at', 'started_at',
     ];
 
     protected function casts(): array
@@ -44,6 +44,7 @@ class Agent extends Model
             'internet_enabled' => 'boolean',
             'auto_restart' => 'boolean',
             'config' => 'array',
+            'allowed_sites' => 'array',
             'last_active_at' => 'datetime',
             'started_at' => 'datetime',
         ];
@@ -110,6 +111,19 @@ class Agent extends Model
     }
 
     /* ---------- helpers de dominio ---------- */
+
+    /**
+     * Sitios permitidos normalizados (null -> []). Los valores vienen ya
+     * normalizados (minúsculas, deduplicados y ordenados) desde el guardado.
+     *
+     * @return list<string>
+     */
+    public function allowedSites(): array
+    {
+        $sites = $this->allowed_sites;
+
+        return is_array($sites) ? array_values($sites) : [];
+    }
 
     public function isRunning(): bool
     {
