@@ -63,6 +63,19 @@ make shell      # crea el primer admin y configura
 
 Ver [`docs/deploy.md`](docs/deploy.md) para el procedimiento completo.
 
+Operación de la flota de agentes (agrupada en Docker Desktop bajo la
+carpeta `taap-agents`):
+
+```sh
+make agents-start    # arranca todos los contenedores de agentes etiquetados
+make agents-stop     # detiene todos los contenedores de agentes etiquetados
+make agents-delete   # elimina los contenedores (los datos persisten)
+make clean           # ELIMINA TODO (pila + agentes + volúmenes + datos del host); pide confirmación
+```
+
+Ver «Operaciones Docker de la flota de agentes» en
+[`docs/deployment.md`](docs/deployment.md).
+
 ## Tests y desarrollo
 
 ```sh

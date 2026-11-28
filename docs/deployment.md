@@ -285,6 +285,40 @@ Notas de operación:
   `POST /api/v1/agents/{id}/approvals/{id}`).
 - **Parar/borrar** un agente desde la web detiene y elimina su contenedor;
   los datos (sesiones Pi, workspace) persisten en `/var/lib/taap/agents`.
+  Para operar a todos a la vez con una sola acción, ver
+  [«Operaciones Docker de la flota de agentes»](#operaciones-docker-de-la-flota-de-agentes).
+
+## Operaciones Docker de la flota de agentes
+
+Los contenedores de agentes nacen con la etiqueta compose
+`com.docker.compose.project=taap-agents` (junto a las `taap.*` operativas),
+de modo que en Docker Desktop aparecen agrupados en la carpeta propia
+`taap-agents`, separados de la clave `taap` de los contenedores del
+orquestador, la BD, etc. Para operarlos a todos a la vez:
+
+```sh
+make agents-start    # arranca todos los contenedores de agentes etiquetados
+make agents-stop     # detiene todos los contenedores de agentes etiquetados
+make agents-delete   # elimina los contenedores de agentes etiquetados (los datos persisten)
+```
+
+Las operaciones son a nivel contenedor (docker): el puente, al arrancar la
+pila o en su ciclo de ~60 s, re-arranca los agentes que deberían estar vivos
+(`auto_restart=true`), así que parar/borrar no es permanente; los agentes
+detenidos desde la web (estado «stopped») no se recrean. Los contenedores
+legacy (sin la etiqueta compose, p. ej. los existentes antes de esta
+versión) no se ven afectados: si los eliminas, hazlo a mano (`docker rm -f
+<contenedor>`) — el operador es quien los limpia.
+
+`make down` para y elimina la pila **y** elimina los contenedores de agentes
+etiquetados; los volúmenes (`taap_pgdata`) y los binds de datos del host
+(`$TAAP_AGENT_DATA_DIR`, `$TAAP_FS_ROOT`, `$TAAP_SQUID_DIR`) permanecen.
+
+`make clean` elimina todo: contenedores de la pila y de agentes, el volumen
+de Postgres y las rutas de datos del host (`$TAAP_SQUID_DIR`,
+`$TAAP_AGENT_DATA_DIR`, `$TAAP_FS_ROOT`, leídas de `deploy/.env` con fallback
+a `/var/lib/taap/*`). Antes de actuar lista lo que se va a borrar y pide
+confirmación; si la rechazas, no elimina nada.
 
 ## FS compartido
 
