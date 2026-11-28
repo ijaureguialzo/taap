@@ -22,7 +22,12 @@ up: ## Arranca la pila en segundo plano
 seed: ## Siembra la BD (solo 1ª vez: admin + proveedor/modelo de ejemplo)
 	$(COMPOSE) exec -T orchestrator php artisan db:seed --force
 
-down: ## Para y elimina la pila (los volúmenes de agentes persisten)
+down: ## Para y elimina la pila Y los contenedores de agentes (datos intactos)
+	@IDS=$$(docker ps -aq $(AGENT_LABEL_FILTER)); \
+	if [ -n "$$IDS" ]; then \
+		echo "down: eliminando $$(echo "$$IDS" | wc -w | tr -d " ") contenedor(es) de agentes etiquetados"; \
+		docker rm -f $$IDS; \
+	fi
 	$(COMPOSE) down
 
 ps: ## Estado de la pila
@@ -82,8 +87,41 @@ agents-delete: ## Elimina todos los contenedores de agentes etiquetados (datos i
 		docker rm -f $$IDS; \
 	fi
 
-clean: ## Para la pila y elimina volúmenes (¡BORRA DATOS!)
-	$(COMPOSE) down -v
+clean: ## ELIMINA TODO (pila + agentes + volúmenes + datos del host); pide confirmación
+	@set -a; \
+	if [ -f deploy/.env ]; then . deploy/.env; fi; \
+	set +a; \
+	SQUID_DIR="$${TAAP_SQUID_DIR:-/var/lib/taap/squid}"; \
+	AGENTS_DIR="$${TAAP_AGENT_DATA_DIR:-/var/lib/taap/agents}"; \
+	FS_ROOT="$${TAAP_FS_ROOT:-/var/lib/taap/fs}"; \
+	IDS=$$(docker ps -aq $(AGENT_LABEL_FILTER)); \
+	N=0; [ -n "$$IDS" ] && N=$$(echo "$$IDS" | wc -w | tr -d " "); \
+	echo "clean: se eliminarán:"; \
+	echo "  - $$N contenedor(es) de agentes (taap-agents) y sus datos del host"; \
+	echo "  - la pila taap (postgres, egress, orchestrator, queue, traefik)"; \
+	echo "  - el volumen de Postgres (taap_pgdata)"; \
+	echo "  - los datos del host:"; \
+	echo "      $$SQUID_DIR"; \
+	echo "      $$AGENTS_DIR"; \
+	echo "      $$FS_ROOT"; \
+	echo ""; \
+	read -p "¿Eliminar TODO esto? (y/N) " ans; \
+	if [ "$$ans" != "y" ] && [ "$$ans" != "Y" ]; then \
+		echo "clean: cancelado por el operador; nada se ha eliminado"; \
+		exit 1; \
+	fi; \
+	if [ -n "$$IDS" ]; then docker rm -f $$IDS; fi; \
+	$(COMPOSE) down -v; \
+	for d in "$$SQUID_DIR" "$$AGENTS_DIR" "$$FS_ROOT"; do \
+		if [ -z "$$d" ] || [ "$$d" = "/" ] || [ "$$d" = "//" ] || [ "$$d" = "/." ] || [ "$$d" = "/./" ]; then \
+			echo "clean: ruta no válida ignorada: '$$d'"; \
+			continue; \
+		fi; \
+		case "$$d" in \
+			/*) rm -rf -- "$$d" && echo "clean: eliminado: $$d" ;; \
+			*) echo "clean: ruta relativa ignorada: '$$d'" ;; \
+		esac; \
+	done
 
 certs:
 	@cd deploy && traefik/crear_certs.sh "$${DOMAINS:-taap.test *.taap.test}"
