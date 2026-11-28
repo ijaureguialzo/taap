@@ -30,8 +30,8 @@
 
 ## 6. Documentación y verificación final
 
-- [ ] 6.1 `docs/deployment.md`: nota de «Internet por agente» y troubleshooting actualizados a la nueva semántica (allowlist por agente, `*`, toggle gate) — verificar las notas citadas en la doc existen y son coherentes con el código
-- [ ] 6.2 Suite completa `php artisan test` + iOS unit tests + `php artisan route:list` — verificar todos los tests existentes y nuevos pasan
+- [x] 6.1 `docs/deployment.md`: nota de «Internet por agente» y troubleshooting actualizados a la nueva semántica (allowlist por agente, `*`, toggle gate) — verificar las notas citadas en la doc existen y son coherentes con el código
+- [x] 6.2 Suite completa `php artisan test` + iOS unit tests + `php artisan route:list` — verificar todos los tests existentes y nuevos pasan
 
 ## Workflow follow-up
 
