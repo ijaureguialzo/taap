@@ -67,8 +67,8 @@ jobs:
         run: docker build -f deploy/Dockerfile -t taap/orchestrator:ci .
       - name: Build agent images
         run: |
-          docker build -t taap/agent-pi:ci agents/pi
-          docker build -t taap/agent-hermes:ci agents/hermes
+          docker build -t taap/pi:ci agents/pi
+          docker build -t taap/hermes:ci agents/hermes
           docker build -t taap/agent-claude:ci agents/claude
           docker build -t taap/agent-codex:ci agents/codex
           docker build -t taap/agent-opencode:ci agents/opencode
