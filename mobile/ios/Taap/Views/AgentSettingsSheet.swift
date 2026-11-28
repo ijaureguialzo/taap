@@ -13,6 +13,7 @@ struct AgentSettingsSheet: View {
     @State private var autoRestart = true
     @State private var systemPrompt = ""
     @State private var workingDir = ""
+    @State private var allowedSitesText = ""
     @State private var mcpCatalog: [McpSummary] = []
     @State private var selectedMcp = Set<Int>()
     @State private var busy = false
@@ -36,6 +37,25 @@ struct AgentSettingsSheet: View {
                 Section {
                     Toggle(appState.t("settings.internet"), isOn: $internet)
                     Toggle(appState.t("settings.auto_restart"), isOn: $autoRestart)
+                }
+
+                Section(appState.t("settings.allowed_sites")) {
+                    // Al volver de internet apagado la lista se ignora: la
+                    // ocultamos pero la conservamos en memoria (la pagina web
+                    // la conserva igualmente).
+                    TextField("example.com", text: $allowedSitesText, axis: .vertical)
+                        .lineLimit(3...8)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .disabled(!internet)
+                    Text(appState.t("settings.allowed_sites_hint"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if !internet {
+                        Text(appState.t("settings.allowed_sites_ignored"))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 Section("MCP") {
@@ -97,6 +117,7 @@ struct AgentSettingsSheet: View {
                     autoRestart = a.autoRestart
                     systemPrompt = a.systemPrompt ?? ""
                     workingDir = a.workingDir ?? ""
+                    allowedSitesText = a.allowedSites.joined(separator: "\n")
                     selectedModel = a.model?.id
                     selectedMcp = Set((a.mcpServers ?? []).map { $0.id })
                     // Solo los modelos compatibles con el runtime del agente
@@ -137,10 +158,63 @@ struct AgentSettingsSheet: View {
         .foregroundStyle(model.isUnhealthy ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
     }
 
+    /// Parsea y valida la lista de sitios permitidos (mismo criterio que
+    /// el servidor: uno por línea, hostname válido, `*` solo como única
+    /// entrada). Devuelve la lista normalizada (minúsculas, deduplicada) o
+    /// nil con un error claro para el usuario.
+    private func parseSites() -> [String]? {
+        let entries = allowedSitesText
+            .split(whereSeparator: { $0 == "\n" || $0 == "\r" })
+            .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            .filter { !$0.isEmpty }
+
+        let wildcard = entries.contains("*")
+        let other = entries.filter { $0 != "*" }
+
+        if wildcard && !other.isEmpty {
+            error = appState.t("settings.allowed_sites_invalid")
+            return nil
+        }
+
+        let pattern = "^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else {
+            error = appState.t("settings.allowed_sites_invalid")
+            return nil
+        }
+
+        for entry in other {
+            // IPs y hosts internos no son sitios permitidos.
+            if isIP(entry) || entry == "localhost" || entry.hasSuffix(".localhost")
+                || entry == "host.docker.internal" || entry.hasPrefix("taap-") || entry.hasSuffix(".internal") {
+                error = appState.t("settings.allowed_sites_invalid")
+                return nil
+            }
+            let range = NSRange(entry.startIndex..<entry.endIndex, in: entry)
+            if regex.firstMatch(in: entry, range: range) == nil {
+                error = appState.t("settings.allowed_sites_invalid")
+                return nil
+            }
+        }
+
+        if wildcard {
+            return ["*"]
+        }
+
+        return Array(Set(other)).sorted()
+    }
+
+    private func isIP(_ s: String) -> Bool {
+        if s.contains(":") {
+            return s.range(of: "^([0-9a-fA-F]{0,4}:)+[0-9a-fA-F]{0,4}$", options: .regularExpression) != nil
+        }
+        return s.range(of: "^\\d{1,3}(\\.\\d{1,3}){3}$", options: .regularExpression) != nil
+    }
+
     private func save() async {
         guard let agent else { return }
         busy = true
         error = nil
+        guard let sites = parseSites() else { busy = false; return }
         do {
             let updated = try await appState.api.updateAgent(id: agentId, AgentUpdate(
                 name: agent.name, // la API lo exige (required); no se edita en v1
@@ -150,7 +224,8 @@ struct AgentSettingsSheet: View {
                 internet_enabled: internet,
                 auto_restart: autoRestart,
                 working_dir: workingDir.isEmpty ? nil : workingDir,
-                mcp_server_ids: Array(selectedMcp).sorted()
+                mcp_server_ids: Array(selectedMcp).sorted(),
+                allowed_sites: sites
             ))
             onSaved(updated)
             dismiss()

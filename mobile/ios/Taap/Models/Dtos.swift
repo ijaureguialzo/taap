@@ -70,6 +70,9 @@ struct AgentDTO: Decodable, Identifiable, Hashable {
     let owner: OwnerDTO?
     let lastActiveAt: String?
     let mcpServers: [McpSummary]?
+    /// Lista de sitios permitidos (hostless permitidos por agente,
+    /// per-agent-egress-allowlist). Ausente en un orquestador viejo -> [].
+    let allowedSites: [String]
 
     enum CodingKeys: String, CodingKey {
         case id, name, description, runtime, status, model, owner
@@ -79,6 +82,26 @@ struct AgentDTO: Decodable, Identifiable, Hashable {
         case workingDir = "working_dir"
         case lastActiveAt = "last_active_at"
         case mcpServers = "mcp_servers"
+        case allowedSites = "allowed_sites"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        description = try c.decodeIfPresent(String.self, forKey: .description)
+        runtime = try c.decode(String.self, forKey: .runtime)
+        status = try c.decode(String.self, forKey: .status)
+        model = try c.decodeIfPresent(ModelSummary.self, forKey: .model)
+        internetEnabled = try c.decode(Bool.self, forKey: .internetEnabled)
+        autoRestart = try c.decode(Bool.self, forKey: .autoRestart)
+        systemPrompt = try c.decodeIfPresent(String.self, forKey: .systemPrompt)
+        workingDir = try c.decodeIfPresent(String.self, forKey: .workingDir)
+        owner = try c.decodeIfPresent(OwnerDTO.self, forKey: .owner)
+        lastActiveAt = try c.decodeIfPresent(String.self, forKey: .lastActiveAt)
+        mcpServers = try c.decodeIfPresent([McpSummary].self, forKey: .mcpServers)
+        // Tolerante a orquestadores viejos (campo ausente -> lista vacia).
+        allowedSites = try c.decodeIfPresent([String].self, forKey: .allowedSites) ?? []
     }
 
     var statusColorName: String {
@@ -124,6 +147,23 @@ struct AgentUpdate: Encodable {
     let auto_restart: Bool?
     let working_dir: String?
     let mcp_server_ids: [Int]?
+    /// Lista de sitios permitidos (hostnames); solo se codifica si viene.
+    let allowed_sites: [String]?
+
+    init(name: String? = nil, description: String? = nil, model_id: Int? = nil,
+         system_prompt: String? = nil, internet_enabled: Bool? = nil,
+         auto_restart: Bool? = nil, working_dir: String? = nil,
+         mcp_server_ids: [Int]? = nil, allowed_sites: [String]? = nil) {
+        self.name = name
+        self.description = description
+        self.model_id = model_id
+        self.system_prompt = system_prompt
+        self.internet_enabled = internet_enabled
+        self.auto_restart = auto_restart
+        self.working_dir = working_dir
+        self.mcp_server_ids = mcp_server_ids
+        self.allowed_sites = allowed_sites
+    }
 
     enum CodingKeys: String, CodingKey {
         case name, description, system_prompt
@@ -132,6 +172,7 @@ struct AgentUpdate: Encodable {
         case auto_restart = "auto_restart"
         case working_dir = "working_dir"
         case mcp_server_ids = "mcp_server_ids"
+        case allowed_sites = "allowed_sites"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -144,6 +185,7 @@ struct AgentUpdate: Encodable {
         if let auto_restart { try c.encode(auto_restart, forKey: .auto_restart) }
         if let working_dir { try c.encode(working_dir, forKey: .working_dir) }
         if let mcp_server_ids { try c.encode(mcp_server_ids, forKey: .mcp_server_ids) }
+        if let allowed_sites { try c.encode(allowed_sites, forKey: .allowed_sites) }
     }
 }
 

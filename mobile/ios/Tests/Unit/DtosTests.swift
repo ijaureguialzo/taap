@@ -213,3 +213,57 @@ final class AgentTemplateDTOTests: XCTestCase {
         XCTAssertFalse(res.templates[0].internet)
     }
 }
+
+final class AgentAllowedSitesDTOTests: XCTestCase {
+    private let decoder = JSONDecoder()
+
+    /// DTO con la lista de sitios permitidos decodifica el array.
+    func test_agentDTO_with_allowed_sites_decodes() throws {
+        let json = """
+        {"id": 1, "name": "a", "description": null, "runtime": "pi", "status": "idle",
+         "model": null, "internet_enabled": true, "auto_restart": true,
+         "system_prompt": null, "working_dir": null, "owner": null,
+         "last_active_at": null, "mcp_servers": null,
+         "allowed_sites": ["example.com", "github.com"]}
+        """
+
+        let a = try decoder.decode(AgentDTO.self, from: Data(json.utf8))
+        XCTAssertEqual(a.allowedSites, ["example.com", "github.com"])
+    }
+
+    /// Un orquestador viejo (sin el campo) decodifica con lista vacía.
+    func test_agentDTO_without_allowed_sites_decodes_to_empty() throws {
+        let json = """
+        {"id": 2, "name": "a", "description": null, "runtime": "pi", "status": "idle",
+         "model": null, "internet_enabled": false, "auto_restart": true,
+         "system_prompt": null, "working_dir": null, "owner": null,
+         "last_active_at": null, "mcp_servers": null}
+        """
+
+        let a = try decoder.decode(AgentDTO.self, from: Data(json.utf8))
+        XCTAssertEqual(a.allowedSites, [])
+    }
+
+    /// El payload de update codifica la lista solo si viene.
+    func test_agentUpdate_encodes_allowed_sites_only_when_present() throws {
+        let update = AgentUpdate(
+            name: "a", description: nil, model_id: nil, system_prompt: nil,
+            internet_enabled: true, auto_restart: nil, working_dir: nil,
+            mcp_server_ids: nil, allowed_sites: ["example.com"]
+        )
+
+        let data = try JSONEncoder().encode(update)
+        let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        XCTAssertEqual(obj?["allowed_sites"] as? [String], ["example.com"])
+
+        let update2 = AgentUpdate(
+            name: "a", description: nil, model_id: nil, system_prompt: nil,
+            internet_enabled: nil, auto_restart: nil, working_dir: nil,
+            mcp_server_ids: nil, allowed_sites: nil
+        )
+
+        let data2 = try JSONEncoder().encode(update2)
+        let obj2 = try JSONSerialization.jsonObject(with: data2) as? [String: Any]
+        XCTAssertNil(obj2?["allowed_sites"])
+    }
+}
