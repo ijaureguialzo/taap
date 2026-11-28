@@ -6,7 +6,9 @@
 # (aiohttp, loopback por defecto).
 #
 # Decisiones de TAAP:
-#   - CMD `hermes gateway run` (sin args el wrapper lanzaria la TUI `hermes`).
+#   - CMD wrapper `sh -c` que borra /opt/data/gateway.sock stale antes de
+#     `hermes gateway run` (ver nota de abajo); el wrapper va en
+#     `hermes gateway run` para las mismas rutas que antes.
 #   - API_SERVER_HOST=0.0.0.0 para que el orquestador hable con :8642 por
 #     taap-internal (el bind por defecto es 127.0.0.1).
 #   - La clave fuerte (API_SERVER_KEY) y la config (config.yaml) las escribe
@@ -18,4 +20,11 @@ FROM ${HERMES_IMAGE}
 ENV API_SERVER_ENABLED=true \
     API_SERVER_HOST=0.0.0.0
 
-CMD ["hermes", "gateway", "run"]
+# Antes de arrancar el gateway: borrar el socket stale de un arranque
+# anterior. Un stop unclean (docker rm -f, OOM, kill) deja el inode en el
+# bind de /opt/data; el gateway de arranque entonces falla con "Address
+# already in use" y cae en crash-loop (binds de Docker Desktop virtiofs
+# no permiten stat ni rm desde dentro — #123761). A este punto no hay
+# gateway vivo en el contenedor (su proceso muere con el contenedor), así
+# que eliminar /opt/data/gateway.sock es seguro.
+CMD ["sh", "-c", "rm -f /opt/data/gateway.sock 2>/dev/null; exec hermes gateway run"]
