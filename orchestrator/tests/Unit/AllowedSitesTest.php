@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Support\AllowedSites;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /**
@@ -131,7 +132,7 @@ final class AllowedSitesTest extends TestCase
 
     public function test_assert_valid_throws_for_errors(): void
     {
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
         AllowedSites::assertValid(['https://example.com']);
     }
 }

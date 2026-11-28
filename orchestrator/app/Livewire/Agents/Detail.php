@@ -4,21 +4,21 @@ namespace App\Livewire\Agents;
 
 use App\Agents\AgentManager;
 use App\Agents\EgressSync;
-use App\Services\AuditLogger;
-use App\Support\AllowedSites;
-use Illuminate\Support\Facades\DB;
 use App\Agents\Timeline;
 use App\Enums\AgentStatus;
-use App\Services\AgentLogs;
 use App\Enums\FsMountMode;
 use App\Jobs\BridgeApplyConfig;
 use App\Models\Agent;
 use App\Models\Model;
 use App\Models\User;
+use App\Services\AgentLogs;
+use App\Services\AuditLogger;
 use App\Services\FileSystemException;
 use App\Services\FilesystemService;
+use App\Support\AllowedSites;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class Detail extends Component

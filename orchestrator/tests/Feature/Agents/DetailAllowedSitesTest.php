@@ -3,10 +3,10 @@
 namespace Tests\Feature\Agents;
 
 use App\Agents\AgentManager;
-use App\Livewire\Agents\Detail;
 use App\Agents\EgressSync;
 use App\Enums\AgentRuntime;
 use App\Enums\AgentStatus;
+use App\Livewire\Agents\Detail;
 use App\Models\Agent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;

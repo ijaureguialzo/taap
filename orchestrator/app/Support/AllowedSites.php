@@ -83,8 +83,9 @@ class AllowedSites
      * Igual que validate(), pero lanza ValidationException si hay errores
      * (formato de la API de agentes: 422 con errores legibles).
      *
-     * @throws ValidationException
      * @return list<string>
+     *
+     * @throws ValidationException
      */
     public static function assertValid(mixed $input): array
     {
