@@ -17,7 +17,7 @@
 
 ## 3. Verification and docs
 
-- [ ] 3.1 Suite completa (php artisan test + Swift tests) y documentación (ficha del agente, despliegue) — todos los tests existentes y nuevos pasan
+- [x] 3.1 Suite completa (php artisan test + Swift tests) y documentación (ficha del agente, despliegue) — todos los tests existentes y nuevos pasan
 
 ## Workflow follow-up
 
