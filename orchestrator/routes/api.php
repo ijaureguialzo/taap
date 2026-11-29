@@ -116,6 +116,9 @@ Route::prefix('v1')->group(function () {
         Route::get('agents/{agent}/messages/export', [ChatController::class, 'export']);
         Route::post('agents/{agent}/messages', [ChatController::class, 'send']);
         Route::post('agents/{agent}/approvals/{approvalId}', [ChatController::class, 'approve']);
+        Route::get('agents/{agent}/approval-grants', [AgentController::class, 'approvalGrants']);
+        Route::post('agents/{agent}/approval-grants', [AgentController::class, 'storeApprovalGrant']);
+        Route::delete('agents/{agent}/approval-grants', [AgentController::class, 'destroyApprovalGrant']);
 
         /* plantillas de agente */
         Route::get('templates', [TemplateController::class, 'index']);

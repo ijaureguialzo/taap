@@ -227,11 +227,13 @@ struct AgentDetailView: View {
                     }
 
                     if let pendingApproval = session.pendingApproval {
-                        ApprovalBubble(prompt: pendingApproval.prompt, onApprove: {
-                            Task { try? await session.resolveApproval(approved: true) }
-                        }, onDeny: {
-                            Task { try? await session.resolveApproval(approved: false) }
-                        })
+                        ApprovalBubble(
+                            prompt: pendingApproval.prompt,
+                            options: pendingApproval.options,
+                            onSelect: { opt in
+                                Task { try? await session.resolveApproval(approved: opt.value != "deny", option: opt.value) }
+                            }
+                        )
                     }
                 }
                 .padding(12)
@@ -393,33 +395,54 @@ struct MessageBubble: View {
 struct ApprovalBubble: View {
     @EnvironmentObject var appState: AppState
     let prompt: String
-    let onApprove: () -> Void
-    let onDeny: () -> Void
+    let options: [ApprovalOption]
+    let onSelect: (ApprovalOption) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Aprobación", systemImage: "hand.raised")
+            Label(appState.t("chat.approval"), systemImage: "hand.raised")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(TaapColor.warning)
             Text(prompt)
                 .font(.footnote)
-            HStack {
-                Button(action: onApprove) {
-                    Text(appState.t("chat.approve"))
-                        .frame(minWidth: 80)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(TaapColor.success)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if options.isEmpty {
+                        Button(action: { onSelect(ApprovalOption(value: "once", label: appState.t("chat.approve"))) }) {
+                            Text(appState.t("chat.approve"))
+                                .frame(minWidth: 80)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(TaapColor.success)
 
-                Button(action: onDeny) {
-                    Text(appState.t("chat.deny"))
-                        .frame(minWidth: 80)
+                        Button(action: { onSelect(ApprovalOption(value: "deny", label: appState.t("chat.deny"))) }) {
+                            Text(appState.t("chat.deny"))
+                                .frame(minWidth: 80)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(TaapColor.danger)
+                    } else {
+                        ForEach(options, id: \.value) { opt in
+                            Button(action: { onSelect(opt) }) {
+                                Text(opt.label)
+                                    .frame(minWidth: 80)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(tintFor(opt.value))
+                        }
+                    }
                 }
-                .buttonStyle(.bordered)
-                .tint(TaapColor.danger)
             }
         }
         .padding(12)
         .background(TaapColor.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func tintFor(_ value: String) -> Color {
+        switch value {
+        case "deny": return TaapColor.danger
+        case "always": return TaapColor.success
+        default: return TaapColor.success
+        }
     }
 }

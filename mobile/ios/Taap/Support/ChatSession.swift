@@ -1,10 +1,23 @@
 import Foundation
 import Combine
 
+/// Opcion de una aprobacion (once/always/deny).
+struct ApprovalOption: Equatable, Hashable {
+    let value: String
+    let label: String
+}
+
 /// Aprobacion pendiente de un agente (esperando allow/deny del usuario).
 struct PendingApproval: Equatable {
     let id: String
     let prompt: String
+    let options: [ApprovalOption]
+
+    init(id: String, prompt: String, options: [ApprovalOption] = []) {
+        self.id = id
+        self.prompt = prompt
+        self.options = options
+    }
 }
 
 /// Estado del chat de un agente: historial, delta en vivo y aprobacion
@@ -78,7 +91,16 @@ final class ChatSession: ObservableObject {
         case "approval.request":
             if let id = event.payload?["id"]?.stringValue,
                let prompt = event.payload?["prompt"]?.stringValue {
-                pendingApproval = PendingApproval(id: id, prompt: prompt)
+                var options: [ApprovalOption] = []
+                if case .array(let opts)? = event.payload?["options"] {
+                    for opt in opts {
+                        guard case .object(let obj) = opt,
+                              let value = obj["value"]?.stringValue else { continue }
+                        let label = obj["label"]?.stringValue ?? value
+                        options.append(ApprovalOption(value: value, label: label))
+                    }
+                }
+                pendingApproval = PendingApproval(id: id, prompt: prompt, options: options)
             }
 
         case "approval.resolved":
@@ -111,11 +133,14 @@ final class ChatSession: ObservableObject {
         }
     }
 
-    /// Resuelve (allow/deny) la aprobacion pendiente.
-    func resolveApproval(approved: Bool) async throws {
+    /// Resuelve la aprobacion pendiente. `option` es la opcion elegida
+    /// (`once`/`always`/`deny`) cuando un runtime la ofrece; si no, se deduce
+    /// del booleano (`approved` -> `once`, `deny`).
+    func resolveApproval(approved: Bool, option: String? = nil) async throws {
         guard let approval = pendingApproval else { return }
         do {
-            try await api.resolveApproval(agentId: agentId, approvalId: approval.id, approved: approved)
+            let note = option ?? (approved ? "once" : "deny")
+            try await api.resolveApproval(agentId: agentId, approvalId: approval.id, approved: approved, note: note)
             pendingApproval = nil
         } catch {
             throw SendError.failed

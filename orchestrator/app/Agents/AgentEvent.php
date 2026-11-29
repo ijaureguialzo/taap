@@ -66,9 +66,14 @@ class AgentEvent
     /**
      * @param  array<string, mixed>  $options
      */
-    public static function approvalRequest(?string $runId, string $id, string $prompt, array $options = []): self
+    public static function approvalRequest(?string $runId, string $id, string $prompt, array $options = [], ?string $command = null): self
     {
-        return new self('approval.request', ['run_id' => $runId, 'id' => $id, 'prompt' => $prompt, 'options' => $options, 'resolved' => false]);
+        $payload = ['run_id' => $runId, 'id' => $id, 'prompt' => $prompt, 'options' => $options, 'resolved' => false];
+        if ($command !== null && $command !== '') {
+            $payload['command'] = $command;
+        }
+
+        return new self('approval.request', $payload);
     }
 
     public static function approvalResolved(?string $runId, string $id, bool $approved, ?string $note = null): self

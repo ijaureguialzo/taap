@@ -75,4 +75,8 @@ return [
     'logs_unavailable' => 'Ezin izan ziren logak irakurri (Docker amildu al da?).',
     'logs_copy' => 'Kopiatu',
     'logs_copied' => 'Kopiatua',
+    'grants_title' => 'Grant iraunkorrak',
+    'grants_empty' => 'Agente honek ez dauka inongo grant gordetzen.',
+    'grants_revoke' => 'Ezeztatu',
+    'grant_revoked' => 'Grant bertan behera utzi zen.',
 ];

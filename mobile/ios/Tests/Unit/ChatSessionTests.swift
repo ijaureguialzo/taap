@@ -66,6 +66,24 @@ final class ChatSessionTests: XCTestCase {
         XCTAssertNil(session.pendingApproval)
     }
 
+    func test_approvalRequestParsesOptions() {
+        let session = makeSession()
+        let options: [[String: String]] = [
+            ["value": "once", "label": "Permitir"],
+            ["value": "always", "label": "Permitir siempre"],
+            ["value": "deny", "label": "Denegar"],
+        ]
+        session.apply(event("approval.request", ["id": "apr_2", "prompt": "git status", "options": options]))
+        XCTAssertEqual(session.pendingApproval?.options.map(\.value), ["once", "always", "deny"])
+        XCTAssertEqual(session.pendingApproval?.options.first?.label, "Permitir")
+    }
+
+    func test_approvalRequestWithoutOptionsKeepsDefault() {
+        let session = makeSession()
+        session.apply(event("approval.request", ["id": "apr_3", "prompt": "echo hi"]))
+        XCTAssertEqual(session.pendingApproval?.options, [])
+    }
+
     func test_eventsFromOtherAgentsAreIgnored() {
         let session = makeSession()
         session.apply(event("message.final", ["content": "otro"], agentId: 99))

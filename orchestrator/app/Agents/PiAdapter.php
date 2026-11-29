@@ -82,18 +82,30 @@ class PiAdapter extends StdioRpcAdapter
 
     public function resolveApproval(Agent $agent, string $approvalId, bool $approved, ?string $note = null): void
     {
+        // La UI envia la opcion elegida en `note` (`once`/`always`/`deny`);
+        // un texto libre se pasa como nota y la opcion se deduce del booleano.
+        $option = in_array($note, ['once', 'always', 'deny'], true)
+            ? $note
+            : ($approved ? 'once' : 'deny');
+        $note = in_array($note, ['once', 'always', 'deny'], true) ? null : $note;
+
         // El shape cubre los tres dialogos del modo RPC: confirm lee
         // `confirmed`, select/input leen `value`. Sin `confirmed`, un
-        // confirm aprobado se resolveria como denegado.
+        // confirm aprobado se resolveria como denegado. Para select el
+        // valor es la opcion elegida (el extension lo lee literal).
+        if (isset($this->sessions[$agent->id]['approvals'][$approvalId])) {
+            unset($this->sessions[$agent->id]['approvals'][$approvalId]);
+        }
+
         $this->write($agent, [
             'id' => $approvalId,
             'type' => 'extension_ui_response',
             'confirmed' => $approved,
-            'value' => $note ?? ($approved ? 'ok' : 'denied'),
+            'value' => in_array($option, ['once', 'always', 'deny'], true) ? $option : 'ok',
             'cancelled' => false,
         ]);
 
-        $this->sink->dispatch($agent, AgentEvent::approvalResolved(null, $approvalId, $approved, $note));
+        $this->sink->dispatch($agent, AgentEvent::approvalResolved(null, $approvalId, $approved, $option));
     }
 
     public function applyConfig(Agent $agent): void
@@ -107,6 +119,31 @@ class PiAdapter extends StdioRpcAdapter
         // en su proximo ciclo (el attach desde el job de cola dejo
         // coprocesos huérfanos - d71bcef).
         app(AgentManager::class)->restart($agent);
+    }
+
+    public function drain(Agent $agent): array
+    {
+        $events = parent::drain($agent);
+
+        // Timeout de aprobacion (config `approval_timeout_seconds`): sin
+        // respuesta, la aprobacion que caduco se auto-resuelve como deny
+        // (como Codex).
+        $timeout = (int) ($agent->config['approval_timeout_seconds'] ?? 0);
+        if ($timeout > 0) {
+            $session = $this->sessions[$agent->id] ?? null;
+            if (is_array($session)) {
+                $now = microtime(true);
+                foreach ($session['approvals'] ?? [] as $approvalId => $at) {
+                    if (($now - (float) $at) < $timeout) {
+                        continue;
+                    }
+                    unset($session['approvals'][$approvalId]);
+                    $this->resolveApproval($agent, (string) $approvalId, false, 'timeout');
+                }
+            }
+        }
+
+        return $events;
     }
 
     /**
@@ -204,16 +241,46 @@ class PiAdapter extends StdioRpcAdapter
                 break;
 
             case 'extension_ui_request':
-                // confirm: {title, message}; select/input: {title, options|placeholder}
+                // confirm: {title, message}; select: {title: comando, options}
+                $method = (string) ($event['method'] ?? '');
+                // Registro de la aprobacion pendiente (timeout por agente,
+                // como Codex): el drain auto-resuelve las expiradas.
+                if (! isset($this->sessions[$agentId]['approvals']) || ! is_array($this->sessions[$agentId]['approvals'])) {
+                    $this->sessions[$agentId]['approvals'] = [];
+                }
+                $approvalId = (string) ($event['id'] ?? Str::uuid());
+                $this->sessions[$agentId]['approvals'][$approvalId] = microtime(true);
                 $title = (string) ($event['title'] ?? '');
                 $body = trim((string) ($event['message'] ?? $event['prompt'] ?? ''));
                 $label = $title !== '' && $body !== '' ? $title.': '.$body
                     : ($title !== '' ? $title : ($body !== '' ? $body : 'Se requiere una decision'));
+
+                $options = (array) ($event['options'] ?? []);
+                $command = null;
+                if ($method === 'select' && $title !== '') {
+                    // La extension (taap-approval.ts) usa el titulo como el comando
+                    // exacto: es el prompt que sigue el dialog y lo persiste el
+                    // orquestador para grants de «siempre» (BD).
+                    $command = $title;
+                    $options = array_map(
+                        fn ($opt) => is_array($opt)
+                            ? ['value' => (string) ($opt['value'] ?? ''), 'label' => (string) ($opt['label'] ?? $opt['value'] ?? '')]
+                            : ['value' => (string) $opt, 'label' => match ($opt) {
+                                'once' => 'Permitir',
+                                'always' => 'Permitir siempre',
+                                'deny' => 'Denegar',
+                                default => (string) $opt,
+                            }],
+                        $options
+                    );
+                }
+
                 $out[] = AgentEvent::approvalRequest(
                     $runId,
                     (string) ($event['id'] ?? Str::uuid()),
                     $label,
-                    (array) ($event['options'] ?? [])
+                    $options,
+                    $command
                 );
                 break;
 

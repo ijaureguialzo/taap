@@ -15,6 +15,7 @@ use App\Models\Agent;
 use App\Models\Model;
 use App\Services\AuditLogger;
 use App\Support\AllowedSites;
+use App\Support\ApprovalGrants;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -250,6 +251,70 @@ class AgentController extends Controller
         return response()->json([
             'agent' => $this->payload($agent),
         ]);
+    }
+
+    /* ------- grants de aprobacion («siempre») ------- */
+
+    public function approvalGrants(Request $request, Agent $agent): JsonResponse
+    {
+        $this->authorize($request, $agent);
+
+        $agent->load('approvalGrants');
+
+        return response()->json([
+            'grants' => $agent->approvalGrants->sortBy('command')->map(fn ($g) => [
+                'id' => $g->id,
+                'command' => $g->command,
+                'created_by' => $g->created_by,
+                'created_at' => $g->created_at?->toIso8601String(),
+            ])->values()->all(),
+        ]);
+    }
+
+    public function storeApprovalGrant(Request $request, Agent $agent): JsonResponse
+    {
+        $this->authorize($request, $agent);
+
+        $data = $request->validate([
+            'command' => ['required', 'string', 'max:'.ApprovalGrants::MAX_COMMAND],
+        ]);
+
+        $grant = ApprovalGrants::add($agent, $data['command'], $request->user()->id);
+
+        if ($request->user()->isAdmin()) {
+            app(AuditLogger::class)->log($request->user(), 'agent.approval.granted', 'agent', (string) $agent->id, [
+                'command' => $grant->command,
+                'agent_name' => $agent->name,
+            ]);
+        }
+
+        return response()->json([
+            'grant' => [
+                'id' => $grant->id,
+                'command' => $grant->command,
+                'created_at' => $grant->created_at?->toIso8601String(),
+            ],
+        ], 201);
+    }
+
+    public function destroyApprovalGrant(Request $request, Agent $agent): JsonResponse
+    {
+        $this->authorize($request, $agent);
+
+        $data = $request->validate([
+            'command' => ['required', 'string', 'max:'.ApprovalGrants::MAX_COMMAND],
+        ]);
+
+        $revoked = ApprovalGrants::revoke($agent, $data['command']);
+
+        if ($revoked && $request->user()->isAdmin()) {
+            app(AuditLogger::class)->log($request->user(), 'agent.approval.revoked', 'agent', (string) $agent->id, [
+                'command' => ApprovalGrants::normalize($data['command']),
+                'agent_name' => $agent->name,
+            ]);
+        }
+
+        return response()->json(['ok' => true, 'revoked' => $revoked]);
     }
 
     /* ------- helpers ------- */

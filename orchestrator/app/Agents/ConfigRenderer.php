@@ -267,6 +267,12 @@ class ConfigRenderer
         if ($prompt = $this->promptWithFs($agent)) {
             $env[] = 'SYSTEM_PROMPT='.escapeshellarg($prompt);
         }
+        // Timeout de aprobacion (config `approval_timeout_seconds`, como
+        // Codex): el extension auto-resuelve el select con `undefined` al
+        // vencer y el adapter auto-resuelve como deny al expirar.
+        if (isset($config['approval_timeout_seconds'])) {
+            $env[] = 'export TAAP_APPROVE_TIMEOUT='.((int) $config['approval_timeout_seconds'] * 1000);
+        }
         // FS compartido (6.4): la extension de aprobacion auto-aprueba los
         // comandos que quedan dentro de estos paths (rw = lectura+escritura,
         // ro = lectura). "export " para que llegue al proceso pi aunque el
@@ -331,6 +337,11 @@ class ConfigRenderer
                 base_path('resources/agents/pi/taap-fs-policy.ts'),
                 $dir.'/data/taap-fs-policy.ts',
             );
+            // /data/taap-grants.ts -> logica de grants de «siempre» (misma
+            // regla de ubicacion: fuera de /extensions, raiz del data).
+            if (is_file($grants = base_path('resources/agents/pi/taap-grants.ts'))) {
+                File::copy($grants, $dir.'/data/taap-grants.ts');
+            }
         }
 
         return [

@@ -75,4 +75,8 @@ return [
     'logs_unavailable' => 'Could not read the logs (is Docker down?).',
     'logs_copy' => 'Copy',
     'logs_copied' => 'Copied',
+    'grants_title' => 'Persistent grants',
+    'grants_empty' => 'This agent has no saved grants. Commands approved with «always» appear here.',
+    'grants_revoke' => 'Revoke',
+    'grant_revoked' => 'Grant revoked.',
 ];

@@ -214,6 +214,24 @@
                     </div>
                 </div>
 
+                {{-- Grants de «siempre» (agent-approval-grants) --}}
+                <div class="card">
+                    <div class="card-header"><x-icon name="hand-index-thumb" class="me-1" />{{ __('agents.grants_title') }}</div>
+                    <div class="card-body">
+                        @forelse ($grants as $grant)
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <code class="small flex-grow-1 break-all">{{ $grant['command'] }}</code>
+                                <button class="btn btn-outline-danger btn-sm" wire:click="revokeGrant({{ $grant['id'] }})"
+                                        data-confirm="{{ __('agents.grants_revoke') }}?">
+                                    <x-icon name="trash3" label="{{ __('agents.grants_revoke') }}" class="me-1" />{{ __('agents.grants_revoke') }}
+                                </button>
+                            </div>
+                        @empty
+                            <p class="text-muted small mb-0">{{ __('agents.grants_empty') }}</p>
+                        @endforelse
+                    </div>
+                </div>
+
                 {{-- Carpetas del FS compartido (shared-filesystem 7.1) --}}
                 <div class="card">
                     <div class="card-header"><x-icon name="folder2" class="me-1" />{{ __('agents.fs_folders') }}</div>

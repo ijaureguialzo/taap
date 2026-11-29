@@ -16,6 +16,7 @@ use App\Services\AuditLogger;
 use App\Services\FileSystemException;
 use App\Services\FilesystemService;
 use App\Support\AllowedSites;
+use App\Support\ApprovalGrants;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,9 @@ class Detail extends Component
     public string $allowed_sites_text = '';
 
     public bool $auto_restart = false;
+
+    /** Grants de «siempre» del agente (agent-approval-grants). */
+    public array $grants = [];
 
     public ?int $model_id = null;
 
@@ -105,6 +109,46 @@ class Detail extends Component
         $this->model_id = $agent->model_id;
         $this->liveStatus = $agent->status->value;
         $this->fsRefreshBrowse();
+        $this->refreshGrants();
+    }
+
+    /**
+     * Recarga los grants de «siempre» del agente (lectura del fichero es
+     * del extension; esta lista viene de la BD).
+     */
+    public function refreshGrants(): void
+    {
+        $this->grants = $this->agent->approvalGrants()
+            ->orderBy('command')
+            ->get()
+            ->map(fn ($g) => [
+                'id' => $g->id,
+                'command' => $g->command,
+                'created_at' => $g->created_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    public function revokeGrant(int $grantId): void
+    {
+        $user = Auth::user();
+        $grant = $this->agent->approvalGrants()->find($grantId);
+        if (! $grant) {
+            return;
+        }
+
+        ApprovalGrants::revoke($this->agent, $grant->command);
+
+        if ($user?->isAdmin()) {
+            app(AuditLogger::class)->log($user, 'agent.approval.revoked', 'agent', (string) $this->agent->id, [
+                'command' => $grant->command,
+                'agent_name' => $this->agent->name,
+            ]);
+        }
+
+        $this->refreshGrants();
+        session()->flash('success', __('agents.grant_revoked'));
     }
 
     /**
