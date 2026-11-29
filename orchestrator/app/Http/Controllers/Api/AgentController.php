@@ -145,6 +145,20 @@ class AgentController extends Controller
             : $oldSites;
         $sitesChanged = $oldSites !== $newSites;
 
+        // Cambio que afecta a la config renderizada o al spec del contenedor
+        // (modelo, prompt, auto_restart, mcp_server_ids): dispara BridgeApplyConfig.
+        // internet_enabled/allowed_sites/working_dir no reinician (EgressSync).
+        $systemPromptChanged = array_key_exists('system_prompt', $data)
+            && $data['system_prompt'] !== $agent->system_prompt;
+        $modelChanged = array_key_exists('model_id', $data)
+            && $data['model_id'] !== $agent->model_id;
+        $autoRestartChanged = array_key_exists('auto_restart', $data)
+            && $data['auto_restart'] !== $agent->auto_restart;
+        $mcpChanged = array_key_exists('mcp_server_ids', $data);
+        $fsChanged = array_key_exists('fs_mounts', $data)
+            && $this->fsMountsDiffer($agent, $data['fs_mounts']);
+        $configChanged = $systemPromptChanged || $modelChanged || $autoRestartChanged || $mcpChanged || $fsChanged;
+
         DB::transaction(function () use ($agent, $data, $current, $oldSites, $newSites, $sitesChanged) {
             $agent->fill([
                 'name' => $data['name'] ?? $agent->name,
@@ -173,18 +187,23 @@ class AgentController extends Controller
             }
         });
 
-        // Los mounts cambian el spec del contenedor: se aplica el flujo
-        // 6.5 (recrea si cambian; la sesion se conserva en el volumen). El
-        // restart ocurre fuera de la transaccion de mutacion.
-        if (array_key_exists('fs_mounts', $data)) {
+        // Los mounts cambian el spec del contenedor: el flujo 6.5 lo aplica
+        // vía BridgeApplyConfig (recrea si cambian; la sesion se conserva
+        // en el volumen). El dispatch va fuera de la transaccion de mutacion.
+        if ($fsChanged) {
             $this->syncFsMounts($agent, $data['fs_mounts']);
-            $this->manager->restart($agent);
         }
 
-        // Re-renderiza la config nativa y la aplica sin perder la sesion
-        app(ConfigRenderer::class)->render($agent);
-        app(EgressSync::class)->sync();
-        BridgeApplyConfig::dispatch($agent->id);
+        // Re-renderiza la config nativa y la aplica solo cuando aplica
+        // (los cambios de mounts se aplican vía BridgeApplyConfig, que
+        // re-renderiza y recrea si hace falta).
+        if ($configChanged) {
+            app(ConfigRenderer::class)->render($agent);
+            app(EgressSync::class)->sync();
+            BridgeApplyConfig::dispatch($agent->id);
+        } else {
+            app(EgressSync::class)->sync();
+        }
 
         $agent->load('model', 'model.provider', 'token', 'fsMounts');
 
@@ -357,6 +376,27 @@ class AgentController extends Controller
     /**
      * @return array<string, mixed>
      */
+    /**
+     * ¿La lista de carpetas del payload difiere de la actual? (mismo path +
+     * modo, sin orden). Permite evitar sync + restart cuando el payload es
+     * idéntico.
+     */
+    protected function fsMountsDiffer(Agent $agent, ?array $fsMounts): bool
+    {
+        if ($fsMounts === null) {
+            return false;
+        }
+
+        $current = $agent->fsMounts->map(fn ($m) => $m->path.'|'.$m->mode->value)->sort()->values()->all();
+        $new = collect($fsMounts)
+            ->map(fn ($m) => $m['path'].'|'.FsMountMode::from($m['mode'])->value)
+            ->sort()
+            ->values()
+            ->all();
+
+        return $current !== $new;
+    }
+
     /**
      * Sincroniza agent_fs_mounts con el payload recibido (null = no toca;
      * [] = borra todos). path canonico desde la raiz del arbol + modo.

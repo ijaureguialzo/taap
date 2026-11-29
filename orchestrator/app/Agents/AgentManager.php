@@ -315,13 +315,20 @@ class AgentManager
         $agent->status = AgentStatus::Starting;
         $agent->save();
 
+        // Paridad con start()/stop(): la transición es visible en el canal
+        // (web e iOS ven el badge «starting» en vivo) y las aprobaciones
+        // colgadas (turno que muere) se resuelven para que la web no
+        // remonte la tarjeta fantasma.
+        app(EventSink::class)->resolvePendingApprovals($agent, 'agent-restarted');
+        app(EventSink::class)->dispatch($agent->refresh(), AgentEvent::statusChange(AgentStatus::Starting->value));
+
         return $agent;
     }
 
     /**
      * ¿El contenedor actual tiene otros mounts que los de la config
-     * renderizada? (comparacion dest+modo+source resuelta; orden ignorado).
-     * Publico para el dry-run del comando de reprovision (8.1).
+     * renderizada, o difiere su política de restart? (comparación; orden
+     * ignorado). Publico para el dry-run del comando de reprovision (8.1).
      */
     public function needsMountRecreate(Agent $agent): bool
     {
@@ -337,7 +344,17 @@ class AgentManager
             ->map(fn (array $m) => ($m['rw'] ? 'rw' : 'ro').'|'.$m['dest'].'|'.(realpath($m['source']) ?: $m['source']))
             ->sort()->values()->all();
 
-        return $rendered !== $current;
+        if ($rendered !== $current) {
+            return true;
+        }
+
+        // Política de restart (auto_restart): spec inmutable post-create.
+        // Si la política no se puede inspeccionar (null), no recreamos —
+        // el restart normal basta y vuelve a confiar mounts para la decisión.
+        $expectedRestart = $agent->auto_restart ? 'unless-stopped' : 'no';
+        $currentRestart = $this->docker->restartPolicy($agent->container_name);
+
+        return $currentRestart !== null && $currentRestart !== $expectedRestart;
     }
 
     /** Clave comparable de una linea `-v host:dest[:modo]`. */

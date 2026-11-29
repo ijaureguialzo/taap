@@ -202,8 +202,12 @@ class Detail extends Component
         $newSites = $sitesResult['sites'];
         $oldSites = $this->agent->allowedSites();
 
+        // Cambio que afecta a la config renderizada o al spec del contenedor
+        // (modelo, prompt, auto_restart): el agente se aplica vía BridgeApplyConfig.
+        // internet_enabled/allowed_sites/working_dir no reinician (EgressSync).
         $configChanged = $this->agent->system_prompt !== ($this->system_prompt ?: null)
-            || $this->agent->model_id !== ($this->model_id ?? null);
+            || $this->agent->model_id !== ($this->model_id ?? null)
+            || $this->agent->auto_restart !== $this->auto_restart;
 
         $sitesChanged = $oldSites !== $newSites;
         $user = Auth::user();

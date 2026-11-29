@@ -237,6 +237,24 @@ class DockerClient
     }
 
     /**
+     * Politica de reinicio del contenedor (`unless-stopped`, `always`, `no`, ...),
+     * o `null` si la inspeccion falla.
+     */
+    public function restartPolicy(string $name): ?string
+    {
+        $info = $this->inspect($name);
+
+        if ($info === null) {
+            return null;
+        }
+        if (isset($info[0])) {
+            $info = $info[0];
+        }
+
+        return (string) ($info['HostConfig']['RestartPolicy']['Name'] ?? 'no');
+    }
+
+    /**
      * Contenedores gestionados por TAAP (todos los que llevan la etiqueta).
      *
      * @return list<array{name: string, id: string, agent: int|null, instance: string, state: string}>
