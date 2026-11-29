@@ -265,7 +265,10 @@ Si el endpoint corre en el host (router local), usa como URL base
 ## Primer agente
 
 1. **Agentes** → Nuevo: nombre, runtime (`pi`, `hermes`, `claude`, `codex` o `opencode`), modelo y, si
-   quieres, prompt de sistema.
+   quieres, prompt de sistema. El nombre es un identificador de visualización libre:
+   dos agentes pueden compartirlo (incluso de usuarios distintos); cada agente recibe
+   un **slug único global** estable (`pi`, `pi-2`, …) que aparece en los payloads de la
+   API (`slug` de `GET /agents`) y no cambia al renombrar.
 2. El orquestador crea su contenedor (red `taap-internal`, sin salida
    directa a Internet; todo el tráfico sale por el proxy squid), le monta
    `/workspace` + datos persistentes y le asigna un token.

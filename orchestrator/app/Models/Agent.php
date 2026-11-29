@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 class Agent extends Model
 {
@@ -31,7 +32,7 @@ class Agent extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'owner_id', 'name', 'description', 'runtime', 'status', 'container_name',
+        'owner_id', 'name', 'slug', 'description', 'runtime', 'status', 'container_name',
         'container_id', 'ip', 'image', 'internet_enabled', 'auto_restart', 'model_id',
         'system_prompt', 'working_dir', 'config', 'allowed_sites', 'last_active_at', 'started_at',
     ];
@@ -119,6 +120,48 @@ class Agent extends Model
     }
 
     /* ---------- helpers de dominio ---------- */
+
+    /**
+     * Slug estable al crear (idempotente): libre en nombre (display), unico en slug.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Agent $agent) {
+            if (blank($agent->slug)) {
+                $taken = static::whereKeyNot($agent->id)->whereNotNull('slug')->pluck('slug')->all();
+                $agent->slug = static::resolveSlug((string) $agent->name, $taken);
+            }
+        });
+    }
+
+    /**
+     * Slug base derivado del nombre transliterado; si el nombre no produce
+     * alfanuméricos, el nombre literal se usa como fallback.
+     */
+    public static function slugifyName(string $name): string
+    {
+        $slug = trim(Str::slug($name), '-');
+
+        return $slug !== '' ? $slug : 'agent';
+    }
+
+    /**
+     * Slug desambiguado contra los slugs existentes: `pi`, `pi-2`, `pi-3`...
+     */
+    public static function resolveSlug(string $name, array $taken): string
+    {
+        $base = static::slugifyName($name);
+        $candidate = $base;
+        $suffix = 1;
+
+        while (in_array($candidate, $taken, true)) {
+            $candidate = $base.'-'.(++$suffix);
+        }
+
+        return $candidate;
+    }
+
+
 
     /**
      * Sitios permitidos normalizados (null -> []). Los valores vienen ya

@@ -136,8 +136,9 @@ class Create extends Component
     public function submit(): void
     {
         $this->validate([
-            'name' => ['required', 'string', 'max:64', 'alpha_dash',
-                Rule::unique(Agent::class, 'name')->where(fn ($q) => $q->whereNull('deleted_at'))],
+            // El nombre es libre (display puro); el slug se genera al
+            // crear (unico global, estable — ver agent-slug-identity).
+            'name' => ['required', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:500'],
             'runtime' => ['required', Rule::in(AgentRuntime::supported())],
             'model_id' => ['required', 'exists:models,id', function (string $attribute, mixed $value, \Closure $fail) {

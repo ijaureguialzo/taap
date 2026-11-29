@@ -42,7 +42,7 @@ class AgentController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:64', Rule::unique('agents', 'name')->whereNull('deleted_at')],
+            'name' => ['required', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:500'],
             'runtime' => ['required', 'in:'.implode(',', AgentRuntime::supported())],
             'model_id' => ['nullable', 'integer', 'exists:models,id', fn ($attribute, $value, Closure $fail) => $this->assertModelFormatCompatible($request, $value, $request->input('runtime'), $fail)],
@@ -115,7 +115,7 @@ class AgentController extends Controller
         $this->authorize($request, $agent);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:64', 'unique:agents,name,'.$agent->id],
+            'name' => ['required', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:500'],
             // El runtime no es editable por la API: la compatibilidad se
             // comprueba contra el runtime ACTUAL del agente.
@@ -382,6 +382,7 @@ class AgentController extends Controller
         $data = [
             'id' => $agent->id,
             'name' => $agent->name,
+            'slug' => $agent->slug,
             'description' => $agent->description,
             'runtime' => $agent->runtime->value,
             'status' => $agent->status->value,
