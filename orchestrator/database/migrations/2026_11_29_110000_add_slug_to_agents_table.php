@@ -33,7 +33,12 @@ return new class extends Migration
         // Se reemplaza por un indice unico parcial sobre slug.
         DB::statement('DROP INDEX IF EXISTS agents_name_active');
 
-        $slugIndexExists = DB::select("SELECT name FROM sqlite_master WHERE type='index' AND name='agents_slug_active'") !== [];
+        // Comprobación portable de índice (sqlite/postgres).
+        $dialect = DB::getDriverName();
+        $query = $dialect === 'sqlite'
+            ? "SELECT name FROM sqlite_master WHERE type='index' AND name='agents_slug_active'"
+            : "SELECT indexname FROM pg_indexes WHERE indexname='agents_slug_active'";
+        $slugIndexExists = count(DB::select($query)) > 0;
         if (! $slugIndexExists) {
             DB::statement('CREATE UNIQUE INDEX agents_slug_active ON agents (slug) WHERE deleted_at IS NULL');
         }
