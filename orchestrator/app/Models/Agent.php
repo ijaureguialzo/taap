@@ -93,6 +93,14 @@ class Agent extends Model
     }
 
     /**
+     * @return HasMany<AgentApprovalGrant, $this>
+     */
+    public function approvalGrants(): HasMany
+    {
+        return $this->hasMany(AgentApprovalGrant::class);
+    }
+
+    /**
      * Carpetas del FS compartido conectadas (shared-filesystem, design D4).
      *
      * @return HasMany<AgentFsMount, $this>
