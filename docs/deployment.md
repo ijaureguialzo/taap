@@ -285,8 +285,18 @@ Notas de operación:
   iOS, y el orquestador reescribe el fragmento ACL y ejecuta
   `squid -k reconfigure` al guardar.
 - **Aprobaciones**: los comandos `bash` del agente Pi piden confirmación
-  (extensión `taap-approval`); se responden desde la web o la app (y por API:
-  `POST /api/v1/agents/{id}/approvals/{id}`).
+  (extensión `taap-approval`) con tres opciones — «Permitir», «Permitir
+  siempre» y «Denegar» —; se responden desde la web o la app (y por API:
+  `POST /api/v1/agents/{id}/approvals/{id}` con `note=once|always|deny`).
+  «Permitir siempre» persiste un grant de comando exacto para el agente
+  (tabla `agent_approval_grants`; la extensión lo lee de
+  `/home/agent/.pi/agent/approvals.json`, regenerado por el orquestador),
+  de modo que el mismo comando se auto-aprueba en usos posteriores. Los
+  grants se gestionan en la ficha del agente (sección «Grants de
+  «siempre»», revocarlos) o la API (`GET/POST/DELETE
+  /api/v1/agents/{id}/approval-grants`). El timeout por agente
+  (`approval_timeout_seconds` en la config del agente) auto-resuelve la
+  aprobación pendiente como deny al expirar.
 - **Parar/borrar** un agente desde la web detiene y elimina su contenedor;
   los datos (sesiones Pi, workspace) persisten en `/var/lib/taap/agents`.
   Para operar a todos a la vez con una sola acción, ver
