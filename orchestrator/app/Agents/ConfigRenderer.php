@@ -331,6 +331,16 @@ class ConfigRenderer
         if (is_file($ext)) {
             File::ensureDirectoryExists($dir.'/data/extensions');
             File::copy($ext, $dir.'/data/extensions/taap-approval.ts');
+            // /data/extensions/taap-web-guard.ts -> bot-detection (reescribe
+            // el resultado de un challenge anti-bot por un mensaje claro).
+            $guard = base_path('resources/agents/pi/taap-web-guard.ts');
+            if (is_file($guard)) {
+                File::copy($guard, $dir.'/data/extensions/taap-web-guard.ts');
+            }
+            $guardCore = base_path('resources/agents/pi/taap-web-guard-core.ts');
+            if (is_file($guardCore)) {
+                File::copy($guardCore, $dir.'/data/taap-web-guard-core.ts');
+            }
             // FUERA de /extensions (pi auto-carga todo *.ts de alli y
             // exigiria un factory default): vive en la raiz del data.
             File::copy(

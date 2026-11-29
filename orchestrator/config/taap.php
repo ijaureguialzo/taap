@@ -56,6 +56,13 @@ return [
 
         /* Proxy de egress (solo para agentes con internet_enabled). */
         'egress_proxy' => env('TAAP_EGRESS_PROXY', 'http://10.163.3.2:3128'),
+
+        /*
+         * host.docker.internal como ruta al host (opt-in de desarrollo
+         * local: los agentes llegan directa al orquestador del host).
+         * Produccion: debe quedar desactivado (todo externo via squid).
+         */
+        'host_gateway' => filter_var(env('TAAP_HOST_GATEWAY', false), FILTER_VALIDATE_BOOLEAN),
         /* URL con la que el orquestador se alcanza desde el host/contenedores. */
         'orchestrator_url' => env('TAAP_ORCHESTRATOR_URL', 'http://taap-orchestrator:8000'),
 

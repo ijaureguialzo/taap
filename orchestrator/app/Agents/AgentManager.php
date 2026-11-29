@@ -123,17 +123,15 @@ class AgentManager
     protected function specFor(Agent $agent, array $mounts): array
     {
         $name = $agent->container_name;
+        // Solo taap-internal (sin default route): los agentes NO tienen
+        // ruta NAT a Internet; toda salida pasa por el proxy squid (la
+        // allowlist por agente se evalúa en el proxy por IP del agente).
+        // La red taap-egress (NAT bridge) solo serve al orquestador/cola,
+        // nunca al agente (agent-egress-enforcement).
         $networks = [[
             'name' => (string) config('taap.agents.network_internal'),
             'ip' => $agent->ip,
         ]];
-        // Siempre adjunta la red de egress: en local dev da ruta al host
-        // (host.docker.internal) y en produccion los servidores MCP
-        // HTTP requieren salida. El proxy squid filtra por allowlist.
-        $networks[] = [
-            'name' => (string) config('taap.agents.network_egress'),
-            'ip' => null,
-        ];
 
         return [
             'agent_id' => $agent->id,
@@ -173,13 +171,12 @@ class AgentManager
                 'com.docker.compose.project' => 'taap-agents',
                 'com.docker.compose.service' => 'agent',
             ],
-            // Redes custom (taap-internal) no tienen ruta al host; se
-            // añade un alias extra para que los agentes alcancen el proxy
-            // y el orquestador (design D2: host.docker.internal en Docker
-            // Desktop solo funciona en la red bridge por defecto).
-            'extraHosts' => [
-                'host.docker.internal:host-gateway',
-            ],
+            // host.docker.internal (ruta al host) SOLO como opt-in de
+            // desarrollo local (TAAP_HOST_GATEWAY): no es el default en
+            // producción; todo el tráfico externo pasa por squid.
+            'extraHosts' => config('taap.agents.host_gateway', false)
+                ? ['host.docker.internal:host-gateway']
+                : [],
         ];
     }
 
@@ -227,7 +224,10 @@ class AgentManager
         // host.docker.internal y taap-orchestrator van SIEMPRE en no_proxy:
         // el Model Proxy y el bridge son servicios internos (no Internet) y
         // llaman directo; solo el resto de trafico pasa por squid.
-        $noProxy = 'localhost,127.0.0.1,host.docker.internal,taap-orchestrator';
+        $noProxy = 'localhost,127.0.0.1,taap-orchestrator';
+        if (config('taap.agents.host_gateway', false)) {
+            $noProxy .= ',host.docker.internal';
+        }
         $env['no_proxy'] = $noProxy;
         $env['NO_PROXY'] = $noProxy;
 

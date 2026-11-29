@@ -284,6 +284,20 @@ Notas de operación:
   (Configuración → «Sitios permitidos»), la API (`allowed_sites`) o la app
   iOS, y el orquestador reescribe el fragmento ACL y ejecuta
   `squid -k reconfigure` al guardar.
+- **Aislamiento completo de red**: los agentes nunca disponen de ruta NAT —
+  solo la red interna `taap-internal` (sin default route) — y todos los
+  flujos a Internet pasan por el proxy squid. El flag `host.docker.internal`
+  es un opt-in de desarrollo local (`TAAP_HOST_GATEWAY=true`); en
+  producción queda desactivado y todo externo pasa por squid.
+- **Bot-detection**: cuando un sitio rechaza la conexión porque detecta un
+  cliente automático (challenge de Cloudflare y similares), la extensión
+  `taap-web-guard` sustituye el HTML bruto por un mensaje claro: el sitio
+  rechazó la petición por reconocerlo como bot. Esto es **esperable**: la
+  página no se leerá desde el agente. elpais.com es el caso canónico —
+  su anti-bot contesta 403 con un challenge de JavaScript a todo cliente
+  automático (incluidos los que respetan la allowlist). Es una limitación
+  del modelo (páginas con anti-bot), no del cableado: otros sitios (p. ej.
+  elmundo.es, rtve.es) responden normalmente.
 - **Aprobaciones**: los comandos `bash` del agente Pi piden confirmación
   (extensión `taap-approval`) con tres opciones — «Permitir», «Permitir
   siempre» y «Denegar» —; se responden desde la web o la app (y por API:
