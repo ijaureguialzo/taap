@@ -187,17 +187,16 @@ class AgentController extends Controller
             }
         });
 
-        // Los mounts cambian el spec del contenedor: el flujo 6.5 lo aplica
-        // vía BridgeApplyConfig (recrea si cambian; la sesion se conserva
-        // en el volumen). El dispatch va fuera de la transaccion de mutacion.
+        // Los mounts cambian el spec del contenedor: se aplica el flujo 6.5
+        // sincronamente (recrea si cambian; la sesion se conserva en el
+        // volumen). El dispatch va fuera de la transaccion de mutacion.
         if ($fsChanged) {
             $this->syncFsMounts($agent, $data['fs_mounts']);
-        }
-
-        // Re-renderiza la config nativa y la aplica solo cuando aplica
-        // (los cambios de mounts se aplican vía BridgeApplyConfig, que
-        // re-renderiza y recrea si hace falta).
-        if ($configChanged) {
+            $this->manager->restart($agent->refresh());
+        } elseif ($configChanged) {
+            // Cambio de config renderizada (modelo/prompt/auto_restart/MCP):
+            // el agente se aplica vía BridgeApplyConfig con la misma emisión
+            // starting de restart().
             app(ConfigRenderer::class)->render($agent);
             app(EgressSync::class)->sync();
             BridgeApplyConfig::dispatch($agent->id);

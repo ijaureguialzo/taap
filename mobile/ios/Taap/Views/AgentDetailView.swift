@@ -65,6 +65,12 @@ struct AgentDetailView: View {
                         Label(appState.t("agents.start"), systemImage: "play.fill")
                     }
                     Button {
+                        Task { await lifecycle("restart") }
+                    } label: {
+                        Label(appState.t("agents.restart"), systemImage: "arrow.clockwise")
+                    }
+                    .disabled(agent?.status == "starting" || agent?.status == "offline" || agent?.status == "stopped")
+                    Button {
                         Task { await lifecycle("stop") }
                     } label: {
                         Label(appState.t("agents.stop"), systemImage: "stop.fill")
@@ -348,15 +354,16 @@ struct AgentDetailView: View {
 
     private func lifecycle(_ action: String) async {
         do {
-            let endpoint = action == "start" ? "start" : "stop"
+            let endpoint = ["start", "stop", "restart"].contains(action) ? action : "stop"
             var req = URLRequest(url: appState.api.baseURL.appendingPathComponent("api/v1/agents/\(agentId)/\(endpoint)"))
             req.httpMethod = "POST"
             if let token = appState.api.token {
                 req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             }
-            _ = try await ApiClient.session.data(for: req)
-            let updated = try await appState.api.agentStatus(id: agentId)
-            agent = updated
+            let (data, _) = try await ApiClient.session.data(for: req)
+            if let updated = try? JSONDecoder().decode(AgentEnvelope.self, from: data).agent {
+                agent = updated
+            }
             await appState.refreshAgent(id: agentId)
         } catch {
             appState.flash(error.localizedDescription, kind: .error)

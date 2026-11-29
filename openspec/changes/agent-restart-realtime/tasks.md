@@ -12,12 +12,12 @@
 
 ## 3. iOS
 
-- [ ] 3.1 Botón de restart en `AgentDetailView` (paridad con web) + disabled durante starting — verificar build + botones en simulador
-- [ ] 3.2 Contrato iOS: `POST /api/v1/agents/{id}/restart` — verificar test API: restart devuelve el agente actualizado con el estado starting
+- [x] 3.1 Botón de restart en `AgentDetailView` (paridad con web) + disabled durante starting — verificar build + botones en simulador
+- [x] 3.2 Contrato iOS: `POST /api/v1/agents/{id}/restart` — verificar test API: restart devuelve el agente actualizado con el estado starting
 
 ## 4. Verificación
 
-- [ ] 4.1 Suite completa `php artisan test` + Swift tests — todos los tests existentes y nuevos pasan
+- [x] 4.1 Suite completa `php artisan test` + Swift tests — todos los tests existentes y nuevos pasan
 
 ## Workflow follow-up
 
