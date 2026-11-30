@@ -87,6 +87,15 @@ class FileController extends Controller
      */
     public function upload(Request $request): JsonResponse
     {
+        // PHP marca los ficheros por encima de upload_max_filesize con
+        // UPLOAD_ERR_INI_SIZE (el post_max_size lleva margen para que el
+        // cuerpo llegue): traducir al mismo 413 que da el servicio, en
+        // lugar del 422 generico de la regla 'file'.
+        $incoming = $request->file('file');
+        if ($incoming !== null && $incoming->getError() === UPLOAD_ERR_INI_SIZE) {
+            throw new FileSystemException(413, 'El fichero supera el tamano maximo de subida');
+        }
+
         $data = $request->validate([
             'path' => ['required', 'string', 'max:2048'],
             'file' => ['required', 'file'],
