@@ -134,7 +134,6 @@ class ActionsTest extends TestCase
 
     public function test_upload_over_size_shows_413_error(): void
     {
-        config(['taap.fs.upload_max_size' => 1]);
         config(['taap.fs.upload_max_size' => 5]);
         $file = UploadedFile::fake()->createWithContent('grande.bin', str_repeat('x', 4096));
 
@@ -151,6 +150,29 @@ class ActionsTest extends TestCase
         $this->asAna()
             ->call('doUpload')
             ->assertSee('Ningún fichero pendiente');
+    }
+
+    /**
+     * Coherencia de capas (configurable-upload-limits D1/D3): la misma
+     * variable de entorno fija el tope de la app (413) y la regla de la
+     * subida temporal de Livewire (en KB). Proceso separado: el env se
+     * lee al cargar la config.
+     */
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    public function test_upload_limit_is_coherent_across_layers(): void
+    {
+        putenv('TAAP_FS_UPLOAD_MAX_SIZE=10485760'); // 10 MB
+        $_ENV['TAAP_FS_UPLOAD_MAX_SIZE'] = '10485760';
+        $_SERVER['TAAP_FS_UPLOAD_MAX_SIZE'] = '10485760';
+        $this->refreshApplication();
+
+        $bytes = (int) config('taap.fs.upload_max_size');
+        $this->assertSame(10485760, $bytes, 'la app lee el env en bytes');
+        $this->assertContains(
+            'max:'.(int) ($bytes / 1024),
+            config('livewire.temporary_file_upload.rules'),
+            'la regla de Livewire usa el mismo umbral (en KB)',
+        );
     }
 
     public function test_upload_progress_tracked(): void
