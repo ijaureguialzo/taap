@@ -134,14 +134,12 @@ class Index extends Component
         ])->save();
 
         if ($ok) {
-            if (in_array($provider->type, ['openai', 'other'], true)) {
-                $created = $this->discoverModels($provider, $models ?? []);
-                session()->flash('success', $created > 0
-                    ? __('providers.discovered', ['count' => $created])
-                    : __('providers.saved'));
-            } else {
-                session()->flash('success', __('providers.saved'));
-            }
+            // Descubrimiento para todos los formatos (anthropic-model-
+            // discovery D2): el data[] del sondeo tiene el mismo shape.
+            $created = $this->discoverModels($provider, $models ?? []);
+            session()->flash('success', $created > 0
+                ? __('providers.discovered', ['count' => $created])
+                : __('providers.saved'));
         } else {
             session()->flash('error', $code
                 ? __('providers.saved_unhealthy').' ('.$code.')'
@@ -222,7 +220,9 @@ class Index extends Component
      */
     protected function probe(ModelProvider $provider, ?string $apiKey): array
     {
-        $headers = $apiKey ? ['Authorization' => 'Bearer '.$apiKey] : [];
+        // Auth por formato, igual que el proxy (anthropic-model-discovery
+        // D1): Anthropic exige x-api-key + anthropic-version, no Bearer.
+        $headers = UpstreamIdentity::authHeaders((string) $provider->type, $apiKey);
         // Misma identidad upstream que el proxy (agent-runtime-reliability
         // D1): los gateways que validan Host (llama.cpp, uvicorn...) solo
         // lo aceptan por 127.0.0.1; sin el mapeo el probe cae en 403 aunque

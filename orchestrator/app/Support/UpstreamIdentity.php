@@ -32,4 +32,24 @@ class UpstreamIdentity
 
         return $host.($port ? ':'.$port : '');
     }
+
+    /**
+     * Cabeceras de autenticación upstream por formato de proveedor
+     * (anthropic-model-discovery, design D1): Anthropic exige `x-api-key`
+     * + `anthropic-version`; el resto usa `Authorization: Bearer`. Fuente
+     * única para el proxy de modelos y el sondeo de salud: un gateway que
+     * sirve el tráfico de agentes debe pasar también la comprobación.
+     *
+     * @return array<string, string>
+     */
+    public static function authHeaders(string $providerType, ?string $apiKey): array
+    {
+        if ($apiKey === null || $apiKey === '') {
+            return [];
+        }
+
+        return $providerType === 'anthropic'
+            ? ['x-api-key' => $apiKey, 'anthropic-version' => '2023-06-01']
+            : ['Authorization' => 'Bearer '.$apiKey];
+    }
 }

@@ -40,4 +40,24 @@ final class UpstreamIdentityTest extends TestCase
         $this->assertNull(UpstreamIdentity::hostFor('/v1'));
         $this->assertNull(UpstreamIdentity::hostFor(''));
     }
+
+    public function test_anthropic_auth_uses_x_api_key_and_version(): void
+    {
+        $this->assertSame(
+            ['x-api-key' => 'sk-ant', 'anthropic-version' => '2023-06-01'],
+            UpstreamIdentity::authHeaders('anthropic', 'sk-ant'),
+        );
+    }
+
+    public function test_openai_and_other_auth_use_bearer(): void
+    {
+        $this->assertSame(['Authorization' => 'Bearer sk'], UpstreamIdentity::authHeaders('openai', 'sk'));
+        $this->assertSame(['Authorization' => 'Bearer sk'], UpstreamIdentity::authHeaders('other', 'sk'));
+    }
+
+    public function test_auth_headers_empty_without_key(): void
+    {
+        $this->assertSame([], UpstreamIdentity::authHeaders('anthropic', null));
+        $this->assertSame([], UpstreamIdentity::authHeaders('openai', ''));
+    }
 }

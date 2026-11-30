@@ -602,22 +602,12 @@ class ModelProxyController extends Controller
      */
     protected function upstreamHeaders(ModelProvider $provider): array
     {
-        $headers = [
+        // Auth por formato: fuente unica en UpstreamIdentity (compartida
+        // con el sondeo de salud — anthropic-model-discovery D1).
+        return [
             'Content-Type' => 'application/json',
             'Accept' => 'application/json',
-        ];
-
-        if ($provider->api_key) {
-            $headers = match ($provider->type) {
-                'anthropic' => $headers + [
-                    'x-api-key' => $provider->api_key,
-                    'anthropic-version' => '2023-06-01',
-                ],
-                default => $headers + ['Authorization' => 'Bearer '.$provider->api_key],
-            };
-        }
-
-        return $headers;
+        ] + UpstreamIdentity::authHeaders((string) $provider->type, $provider->api_key);
     }
 
     /**

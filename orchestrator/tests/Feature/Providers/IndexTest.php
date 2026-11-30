@@ -327,18 +327,46 @@ class IndexTest extends TestCase
         $this->assertSame('Mi GPT curado', $existing->refresh()->name);
     }
 
-    public function test_save_does_not_discover_for_anthropic_provider(): void
+    public function test_probe_authenticates_anthropic_like_the_proxy(): void
     {
-        Http::fake(['*' => Http::response(['data' => [['id' => 'claude-sonnet-4-5']]], 200)]);
+        $sent = [];
+        Http::fake(function ($request) use (&$sent) {
+            $sent[] = $request;
+
+            return Http::response(['data' => []], 200);
+        });
+
+        $anthropic = $this->provider(['type' => 'anthropic', 'base_url' => 'http://gw.local:8901', 'api_key' => 'sk-ant']);
+        $openai = $this->provider(['type' => 'openai', 'base_url' => 'http://gw.local:8000/v1', 'api_key' => 'sk-oai']);
+
+        Livewire::test(Index::class)->call('check', $anthropic->id);
+        Livewire::test(Index::class)->call('check', $openai->id);
+
+        $this->assertSame('sk-ant', $sent[0]->header('x-api-key')[0] ?? null);
+        $this->assertSame('2023-06-01', $sent[0]->header('anthropic-version')[0] ?? null);
+        $this->assertSame([], $sent[0]->header('Authorization'), 'Anthropic no usa Bearer');
+
+        $this->assertSame('Bearer sk-oai', $sent[1]->header('Authorization')[0] ?? null);
+        $this->assertSame([], $sent[1]->header('x-api-key'));
+    }
+
+    public function test_save_discovers_models_for_anthropic_provider(): void
+    {
+        Http::fake(['*' => Http::response(['data' => [
+            ['id' => 'claude-sonnet-4-5'],
+            ['id' => 'claude-haiku-4-5'],
+        ]], 200)]);
 
         Livewire::test(Index::class, [
             'name' => 'ant',
             'type' => 'anthropic',
             'base_url' => 'http://gw.local:8901',
             'api_key' => 'k',
-        ])->call('save');
+        ])->call('save')->assertSee('Guardado. 2 modelos nuevos descubiertos.');
 
-        $this->assertSame(0, Model::count(), 'para anthropic no hay descubrimiento automatico (D4)');
+        $modelIds = Model::pluck('model_id')->all();
+        sort($modelIds);
+        $this->assertSame(['claude-haiku-4-5', 'claude-sonnet-4-5'], $modelIds);
     }
 
     public function test_discovery_failure_does_not_create_models_and_keeps_provider(): void
