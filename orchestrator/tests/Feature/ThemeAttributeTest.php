@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
@@ -14,6 +15,8 @@ use Tests\TestCase;
  */
 class ThemeAttributeTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_html_carries_theme_from_cookie(): void
     {
         $html = $this->withUnencryptedCookie('taap-theme', 'dark')->get('/login')->getContent();
