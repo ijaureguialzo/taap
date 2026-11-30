@@ -151,7 +151,7 @@ class DetailFsTest extends TestCase
             ->set('newFsPath', '/carlos/datos')
             ->set('newFsMode', FsMountMode::ReadOnly->value)
             ->call('addFsMount')
-            ->assertSee('/fs/carlos/datos');
+            ->assertSee('/carlos/datos');
 
         $test->assertSee('externa', escape: false);
 
@@ -184,9 +184,52 @@ class DetailFsTest extends TestCase
         $this->actingAs($this->ana);
         Livewire::test(Detail::class, ['agent' => $this->agent])
             ->call('removeFsMount', (string) $mount->id)
-            ->assertDontSee('/fs/ana/informes');
+            ->assertSee('Este agente no tiene carpetas');
 
         $this->assertDatabaseMissing('agent_fs_mounts', ['id' => $mount->id]);
+    }
+
+    public function test_mounts_list_uses_viewer_notation_without_fs_prefix(): void
+    {
+        $this->agent->fsMounts()->create(['path' => '/ana/proyectos', 'mode' => FsMountMode::ReadWrite->value]);
+        $this->agent->fsMounts()->create(['path' => '/carlos/datos', 'mode' => FsMountMode::ReadOnly->value]);
+
+        // Propietaria: relativo a su home (la externa conserva ruta completa).
+        $this->actingAs($this->ana);
+        $html = Livewire::test(Detail::class, ['agent' => $this->agent])->html();
+        $this->assertStringContainsString('/proyectos', $html);
+        $this->assertStringContainsString('/carlos/datos', $html);
+        $this->assertStringNotContainsString('/fs/', $html);
+
+        // Admin: relativo a la raiz fisica.
+        $this->actingAs($this->admin);
+        $html = Livewire::test(Detail::class, ['agent' => $this->agent])->html();
+        $this->assertStringContainsString('/ana/proyectos', $html);
+        $this->assertStringContainsString('/carlos/datos', $html);
+        $this->assertStringNotContainsString('/fs/', $html);
+    }
+
+    public function test_owner_home_mount_displays_as_root(): void
+    {
+        $this->agent->fsMounts()->create(['path' => '/ana', 'mode' => FsMountMode::ReadWrite->value]);
+
+        $this->actingAs($this->ana);
+        $html = Livewire::test(Detail::class, ['agent' => $this->agent])->html();
+        $this->assertStringContainsString('break-all">/<', $html, 'la home del propietario se muestra como /');
+    }
+
+    public function test_picker_lists_only_directories(): void
+    {
+        $this->actingAs($this->ana);
+
+        $component = Livewire::test(Detail::class, ['agent' => $this->agent]);
+
+        $names = array_column($component->fsEntries, 'name');
+        $this->assertContains('proyectos', $names);
+        $this->assertNotContains('n.txt', $names, 'los ficheros no aparecen en el picker');
+
+        $component->call('fsBrowseTo', '/proyectos');
+        $this->assertSame([], $component->fsEntries, 'dentro de proyectos solo hay un fichero: lista vacia');
     }
 
     public function test_non_owner_cannot_see_detail(): void

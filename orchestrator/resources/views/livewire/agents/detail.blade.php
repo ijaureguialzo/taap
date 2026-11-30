@@ -220,7 +220,7 @@
                     <div class="card-body">
                         @forelse ($fsMounts as $m)
                             <div class="d-flex align-items-center gap-2 mb-2">
-                                <code class="small flex-grow-1 break-all">/fs{{ $m['path'] }}</code>
+                                <code class="small flex-grow-1 break-all">{{ $m['display'] }}</code>
                                 @if ($m['external'])
                                     <span class="badge text-bg-secondary" title="{{ __('agents.fs_external') }}">{{ __('agents.fs_external') }}</span>
                                 @endif
@@ -249,17 +249,13 @@
                             <table class="table table-sm table-bordered align-middle mb-2">
                                 <tbody>
                                     @forelse ($fsEntries as $e)
-                                        <tr @class(['text-muted' => $e['type'] !== 'dir'])>
+                                        <tr>
                                             <td>
-                                                @if ($e['type'] === 'dir')
-                                                    <button class="btn btn-link btn-sm p-0 text-start" wire:click="fsBrowseTo('{{ $fsBrowse === '/' ? '/' : rtrim($fsBrowse, '/') }}/{{ $e['name'] }}')">
-                                                        <x-icon name="folder2" class="me-1" />{{ $e['name'] }}
-                                                    </button>
-                                                @else
-                                                    <span class="text-muted"><x-icon name="file" class="me-1" />{{ $e['name'] }}</span>
-                                                @endif
+                                                <button class="btn btn-link btn-sm p-0 text-start" wire:click="fsBrowseTo('{{ $fsBrowse === '/' ? '/' : rtrim($fsBrowse, '/') }}/{{ $e['name'] }}')">
+                                                    <x-icon name="folder2" class="me-1" />{{ $e['name'] }}
+                                                </button>
                                             </td>
-                                            <td class="text-end small text-muted">{{ $e['type'] === 'dir' ? __('files.type.dir') : number_format($e['size']) }}</td>
+                                            <td class="text-end small text-muted">{{ __('files.type.dir') }}</td>
                                         </tr>
                                     @empty
                                         <tr><td class="text-muted small">{{ __('files.empty') }}</td></tr>

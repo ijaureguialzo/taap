@@ -68,10 +68,17 @@
                 @forelse ($entries as $e)
                     <tr>
                         <td>
-                            <a class="text-decoration-none" href="#" wire:click="open(@js($e['target']))">
-                                <x-icon name="{{ $e['type'] === 'dir' ? 'folder' : 'file-earmark-text' }}" class="me-1" />
-                                {{ $e['name'] }}
-                            </a>
+                            @if ($e['type'] === 'dir')
+                                <a class="text-decoration-none" href="#" wire:click="open(@js($e['target']))">
+                                    <x-icon name="folder" class="me-1" />
+                                    {{ $e['name'] }}
+                                </a>
+                            @else
+                                <span>
+                                    <x-icon name="file-earmark-text" class="me-1" />
+                                    {{ $e['name'] }}
+                                </span>
+                            @endif
                         </td>
                         <td>
                             <span class="badge text-bg-{{ $e['type'] === 'dir' ? 'primary' : 'secondary' }}">

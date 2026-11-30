@@ -106,6 +106,17 @@ class IndexTest extends TestCase
         $component->assertSee('leido.md');
     }
 
+    public function test_file_name_is_not_a_navigation_link_but_dir_is(): void
+    {
+        $this->actingAs($this->ana);
+
+        $html = Livewire::test(Index::class)->html();
+
+        // La carpeta sigue navegando; el fichero ya no tiene accion open.
+        $this->assertStringContainsString('wire:click="open(\'\\/datos\')"', $html);
+        $this->assertStringNotContainsString('wire:click="open(\'\\/leido.md\')"', $html);
+    }
+
     public function test_missing_dir_shows_error(): void
     {
         $this->actingAs($this->ana);

@@ -242,7 +242,11 @@ class Detail extends Component
         try {
             $listing = app(FilesystemService::class)->list($user, $this->fsBrowse === '' ? '/' : $this->fsBrowse);
             $this->fsBrowse = $listing['path'];
-            $this->fsEntries = $listing['entries'];
+            // El picker elige carpetas: los ficheros no se listan.
+            $this->fsEntries = array_values(array_filter(
+                $listing['entries'],
+                fn (array $e) => $e['type'] === 'dir',
+            ));
             $this->fsError = null;
         } catch (FileSystemException $e) {
             $this->fsError = $e->getMessage();
@@ -355,6 +359,30 @@ class Detail extends Component
         return $path === '/' ? '/' : rtrim($path, '/');
     }
 
+    /**
+     * Notacion de la vista para una ruta canonica (Formato de rutas Unix):
+     * el propietario la ve relativa a su home; el admin, relativa a la
+     * raiz fisica. El prefijo /fs del punto de montaje del agente es
+     * interno del contenedor y no se muestra.
+     */
+    protected function fsDisplayPath(\App\Models\User $user, string $path, string $ownerHome): string
+    {
+        if ($user->isAdmin()) {
+            return $path;
+        }
+
+        if ($path === $ownerHome) {
+            return '/';
+        }
+
+        if (str_starts_with($path, $ownerHome.'/')) {
+            return substr($path, strlen($ownerHome));
+        }
+
+        // Externa: ruta completa (la vista la marca como externa).
+        return $path;
+    }
+
     public function render(): View
     {
         $user = Auth::user();
@@ -403,7 +431,7 @@ class Detail extends Component
             ->map(fn ($m) => [
                 'id' => $m->id,
                 'path' => $m->path,
-                'display' => '/fs'.$m->path,
+                'display' => $this->fsDisplayPath($user, (string) $m->path, $home),
                 'mode' => $m->mode instanceof FsMountMode ? $m->mode->value : (string) $m->mode,
                 'external' => ! ($m->path === $home || str_starts_with($m->path, $home.'/')),
             ])
