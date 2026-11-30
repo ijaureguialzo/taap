@@ -206,6 +206,28 @@ class FilesTest extends TestCase
             ->assertStatus(413);
     }
 
+    public function test_upload_ini_size_rejected_413(): void
+    {
+        // PHP marca el cuerpo/fichero que supera upload_max_filesize con
+        // UPLOAD_ERR_INI_SIZE: el controlador debe traducirlo al mismo 413
+        // (con mensaje descriptivo) que da el servicio, no a un 422 generico.
+        $this->actingAs($this->ana, 'sanctum')
+            ->post('/api/v1/files/uploads', [
+                'path' => '/',
+                'file' => new UploadedFile(
+                    $this->tmpFile(str_repeat('a', 100)),
+                    'grande.bin',
+                    'application/octet-stream',
+                    UPLOAD_ERR_INI_SIZE,
+                    true,
+                ),
+            ])
+            ->assertStatus(413)
+            ->assertJson(['error' => 'El fichero supera el tamano maximo de subida']);
+
+        $this->assertDirectoryDoesNotExist($this->root.'/ana/grande.bin');
+    }
+
     public function test_download_folder_as_zip(): void
     {
         File::ensureDirectoryExists($this->root.'/ana/datos/pruebas');
