@@ -23,8 +23,8 @@
 
 ## 5. Docs
 
-- [ ] 5.1 Update `docs/deployment.md`: remove the grants UI/API, timeout and Pi approval extension references; add a short note that Pi has no approval gates (container + FS + egress are the isolation) and that Hermes renders `approvals.mode: smart` explicitly. Verify by re-reading the changed section and checking the links.
-- [ ] 5.2 Update `docs/deployment.md` (and any other deployment/runtime docs) to reflect the Hermes explicit approvals.mode. Verify with the render test in 3.1 plus a grep of docs for `TAAP_APPROVE`, `approvals.json`, `grants`.
+- [x] 5.1 Update `docs/deployment.md`: remove the grants UI/API, timeout and Pi approval extension references; add a short note that Pi has no approval gates (container + FS + egress are the isolation) and that Hermes renders `approvals.mode: smart` explicitly. Verify by re-reading the changed section and checking the links.
+- [x] 5.2 Update `docs/deployment.md` (and any other deployment/runtime docs) to reflect the Hermes explicit approvals.mode. Verify with the render test in 3.1 plus a grep of docs for `TAAP_APPROVE`, `approvals.json`, `grants`.
 
 ## 6. Validation
 

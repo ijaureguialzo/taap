@@ -301,19 +301,20 @@ Notas de operación:
   automático (incluidos los que respetan la allowlist). Es una limitación
   del modelo (páginas con anti-bot), no del cableado: otros sitios (p. ej.
   elmundo.es, rtve.es) responden normalmente.
-- **Aprobaciones**: los comandos `bash` del agente Pi piden confirmación
-  (extensión `taap-approval`) con tres opciones — «Permitir», «Permitir
-  siempre» y «Denegar» —; se responden desde la web o la app (y por API:
-  `POST /api/v1/agents/{id}/approvals/{id}` con `note=once|always|deny`).
-  «Permitir siempre» persiste un grant de comando exacto para el agente
-  (tabla `agent_approval_grants`; la extensión lo lee de
-  `/home/agent/.pi/agent/approvals.json`, regenerado por el orquestador),
-  de modo que el mismo comando se auto-aprueba en usos posteriores. Los
-  grants se gestionan en la ficha del agente (sección «Grants de
-  «siempre»», revocarlos) o la API (`GET/POST/DELETE
-  /api/v1/agents/{id}/approval-grants`). El timeout por agente
-  (`approval_timeout_seconds` en la config del agente) auto-resuelve la
-  aprobación pendiente como deny al expirar.
+- **Aprobaciones**: Pi no tiene sistema nativo de aprobaciones (`pi --mode
+  rpc` no pregunta antes de ningún tool call) — TAAP no le impone ningún
+  gate: los comandos `bash`, las escrituras y las lecturas corren directo.
+  El aislamiento es el contenedor propio + los binds ro/rw del FS
+  compartido + la red egress (squid). Los demás runtimes usan su sistema
+  nativo de aprobaciones (config por TAAP): se responden desde la web o la
+  app (y por API: `POST /api/v1/agents/{id}/approvals/{id}` con
+  `note=once|always|deny`), con timeout por agente
+  (`approval_timeout_seconds` en la config del agente) que auto-resuelve
+  la aprobación pendiente como deny al expirar. Hermes renderiza
+  explícitamente `approvals: mode: smart` (con `timeout: 300` y
+  `cron_mode: deny`) en su `config.yaml` — el valor efectivo del default
+  del gateway, declarado para que una actualización de imagen no lo cambie
+  en silencio.
 - **Parar/borrar** un agente desde la web detiene y elimina su contenedor;
   los datos (sesiones Pi, workspace) persisten en `/var/lib/taap/agents`.
   Para operar a todos a la vez con una sola acción, ver
@@ -370,10 +371,13 @@ que los agentes pueden montar carpeta a carpeta.
   compartidas») el propietario o el admin añaden carpetas con su modo.
   El agente las ve en el chat con la ruta `/fs<carpeta>`. La API v1
   también las expone/acepta en los agentes (`fs_mounts`).
-- **Auto-aprobación dentro de lo montado**: en Pi, los comandos `bash`
-  que solo tocan las carpetas montadas en su modo (escribir en rw, leer en
-  ro) no piden confirmación; cualquier cosa fuera de ellas (o una escritura
-  en una carpeta ro) sigue pidiendo aprobación.
+- **Sin dialogs en Pi**: Pi ejecuta los comandos `bash` que tocan las
+  carpetas montadas sin pedírselo (no tiene gate de aprobaciones); el
+  modo ro lo aplica el kernel vía mounts `:ro`, no un diálogo — la
+  escritura en una carpeta ro falla (EROFS) y el error se reporta en el
+  chat. En los otros runtimes (Claude, Codex, OpenCode), los permisos se
+  declaran en su config (p. ej. lectura permitida en `/fs/**` y ediciones
+  solo en los paths read/write).
 
 **Cambiar `TAAP_FS_ROOT`** (p. ej. moverlo a otro volumen/disco): el bind
 viaja dentro de los contenedores, así que requiere:
