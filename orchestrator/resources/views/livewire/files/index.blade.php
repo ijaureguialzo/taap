@@ -36,9 +36,9 @@
         </div>
         <div class="input-group input-group-sm" style="max-width: 320px;">
             <input type="file" wire:model="uploadFile" class="form-control"
-                   x-on:livewire-upload-progress="onUploadProgress($event.detail.progress)"
-                   x-on:livewire-upload-error="onUploadError()">
-            <button class="btn btn-outline-primary" wire:click="doUpload" wire:disabled="$uploadFile === null" wire:loading.attr="disabled" wire:target="doUpload">
+                   x-on:livewire-upload-progress="$wire.onUploadProgress($event.detail.progress)"
+                   x-on:livewire-upload-error="$wire.onUploadError()">
+            <button class="btn btn-outline-primary" wire:click="doUpload" wire:disabled="!$uploadFile" wire:loading.attr="disabled" wire:target="doUpload">
                 <x-icon name="cloud-arrow-up" class="me-1" wire:loading.class="d-none" />
                 <span wire:loading wire:target="doUpload" class="spinner-border spinner-border-sm me-1" role="status"></span>
                 {{ __('files.upload') }}
@@ -49,6 +49,10 @@
     @if ($error)
         <div class="alert alert-danger py-2">{{ $error }}</div>
     @endif
+
+    @error('uploadFile')
+        <div class="alert alert-danger py-2">{{ $message }}</div>
+    @enderror
 
     <div class="table-responsive">
         <table class="table table-hover align-middle">

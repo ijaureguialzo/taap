@@ -29,6 +29,9 @@ class Index extends Component
     /** @var TemporaryUploadedFile|string|null subida temporal del input (firmada) */
     public $uploadFile = null;
 
+    /** @var bool El temp upload fue rechazado (p. ej. por el tope de tamano) */
+    public bool $tempUploadErrored = false;
+
     public ?string $renameTarget = null;
 
     public string $renameName = '';
@@ -137,8 +140,15 @@ class Index extends Component
         }
 
         if ($source === null || ! is_file($source)) {
-            $this->error = __('files.no_file');
+            // Sin fichero disponible (temp upload rechazado o nada
+            // seleccionado): si fue el temp upload el que fallo, el mensaje
+            // exacto lo muestra el bloque @error('uploadFile'); si no fue
+            // rechazado, el culpable es el usuario (nada pendiente).
+            $this->error = $this->tempUploadErrored
+                ? __('files.upload_error')
+                : __('files.no_file');
             $this->uploadFile = null;
+            $this->tempUploadErrored = false;
 
             return;
         }
@@ -153,6 +163,7 @@ class Index extends Component
         try {
             app(FilesystemService::class)->upload(auth()->user(), $this->listingPath, $name, $stream);
             $this->error = null;
+            $this->tempUploadErrored = false;
             session()->flash('success', __('files.uploaded'));
             $this->open($this->listingPath);
         } catch (FileSystemException $e) {
@@ -267,7 +278,9 @@ class Index extends Component
 
     public function onUploadError(): void
     {
-        $this->error = __('files.upload_error');
+        // El temp upload fue rechazado (p. ej. por el tope de tamano): el
+        // mensaje exacto ya lo muestra el bloque @error('uploadFile').
+        $this->tempUploadErrored = true;
         $this->uploadProgress = 0;
     }
 
