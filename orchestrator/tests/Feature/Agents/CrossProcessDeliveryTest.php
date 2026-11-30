@@ -231,10 +231,11 @@ class CrossProcessDeliveryTest extends TestCase
     /* ── 4.3 batch: dos prompt_async en batería ──
 
     Confirmado contra el binario 1.19.6 (captura del stream /event con dos
-    prompt_async seguidos): el servidor emite UN solo par busy→idle para el
-    batch entero (5 busy + 1 idle + 1 session.idle), NO uno por turno. El
-    límite de turno es el `time.completed` de cada mensaje de asistente: el
-    cierre POR MENSAJE (finishMessage) es lo que separa los turnos del batch.
+    prompt_async seguidos): el servidor emite un par busy→idle POR turno
+    (dos idles para los dos prompts). El límite de turno es el `time.completed`
+    de cada mensaje de asistente: el cierre POR MENSAJE (finishMessage) es lo
+    que cierra cada turno con su run_id y su final — un idle intermedio no
+    cierra nada (solo refleja el fin del idle de ese turno).
     */
 
     public function test_opencode_batch_two_prompts_close_each_run_fifo(): void
@@ -298,11 +299,11 @@ class CrossProcessDeliveryTest extends TestCase
         $lines = (array) (@file(app(DockerClient::class)->rpcDir($agent->id).'/turns') ?: []);
         $this->assertSame([], array_filter(array_map('trim', $lines)), 'la cola durable quedó vacía (exactly-once)');
 
-        // Confirmación del binario en el stream crudo: el batch completo
-        // emitió UN único idle (un par por batch, no por turno) — de ahí el
-        // cierre por mensaje completado.
+        // Confirmación del binario en el stream crudo: el batch emitió un
+        // idle POR TURNO (un busy→idle por prompt, uno por turno) — de ahí
+        // el cierre por mensaje completado.
         $raw = (string) @file_get_contents(app(DockerClient::class)->rpcDir($agent->id).'/out');
         $this->assertGreaterThan(0, substr_count($raw, '"status":{"type":"busy"}'), 'el batch estuvo busy');
-        $this->assertSame(1, substr_count($raw, '"status":{"type":"idle"}'), 'UN idle para el batch entero (comportamiento del binario 1.19.6)');
+        $this->assertSame(2, substr_count($raw, '"status":{"type":"idle"}'), 'UN idle POR TURNO (comportamiento del binario 1.19.6)');
     }
 }

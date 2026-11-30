@@ -39,8 +39,8 @@ use Symfony\Component\Process\Process;
  * area IPC; el bridge lo adopta en el primer evento del turno. El LÍMITE de
  * turno es el `time.completed` de CADA mensaje de asistente (verificado
  * contra el binario 1.19.6 con dos prompt_async en batería: el servidor
- * emite UN solo par busy→idle para el batch entero, no uno por turno), de
- * modo que un batch cierra cada prompt con su run_id y su final.
+ * emite un par busy→idle por turno), de modo que un batch cierra cada prompt
+ * con su run_id y su final.
  */
 class OpenCodeAdapter extends StdioRpcAdapter
 {
@@ -718,14 +718,14 @@ class OpenCodeAdapter extends StdioRpcAdapter
                     && ! empty($info['time']['completed'])
                     && ! isset($session['closed_msgs'][$messageID])) {
                     // 4.3 (verificado contra el binario 1.19.6): el completed
-                    // de un mensaje de asistente cierra el run SOLO si hay
-                    // otro prompt pendiente — un batch de prompt_async comparte
-                    // un único par busy→idle para el batch entero, y un prompt
-                    // con pasos de tool emite VARIOS mensajes de asistente
-                    // (uno por paso, cada uno con su completed): cerrar en cada
-                    // uno partiría un único turno en varios runs. Sin nada
-                    // pendiente, el contenido queda en buffers y el idle de
-                    // sesion cierra el turno entero de golpe.
+                    // de un mensaje de asistente cierra el run SOLO si hay otro
+                    // prompt pendiente — un batch de prompt_async emite un
+                    // busy→idle POR TURNO y un prompt con pasos de tool emite
+                    // VARIOS mensajes de asistente (uno por paso, cada uno con
+                    // su completed): cerrar en cada completed partiría un único
+                    // turno en varios runs. Sin nada pendiente, el contenido
+                    // queda en buffers y el idle de sesion cierra el turno
+                    // entero de golpe (y sin idle intermedio que lo corte).
                     $session['closed_msgs'][$messageID] = true;
                     $pending = ($session['user_msgs_during_run'] ?? 0) > 0
                         || $this->queueHasLines($agentId);
@@ -898,19 +898,17 @@ class OpenCodeAdapter extends StdioRpcAdapter
      * en vuelo. (fix-bridge-cross-process-seams D4/4.3)
      *
      * Con el cierre POR MENSAJE (4.3), en el caso normal este llega con los
-     * buffers vacios (los mensajes ya se cerraron en su completed) y solo
-     * emite el idle; cuando un batch de prompt_async en bateria pierde su
-     * ultimo completed, aqui se emite el final con lo acumulado.
+     * buffers vacios (los mensajes ya se cerraron en su completed): solo
+     * emite el idle. El idle puede llegar en el MEDIO de un batch (uno por
+     * turno en el stream real de opencode): si no hay contenido pendiente,
+     * el run en vuelo pertenece al SIGUIENTE prompt y NO se cierra aqui —
+     * se conserva el estado (run, buffers, user_msgs_during_run) para que
+     * el turno siguiente cierre con su propio run.
      *
      * @return list<AgentEvent>
      */
     protected function finishTurn(array &$session): array
     {
-        $runId = $session['run_id'] ?? null;
-
-        // Los buffers son POR MENSAJE: el cierre defensivo agrega los de
-        // todos los mensajes sin completed (un idle de sesion no distingue
-        // turnos: el batch comparte uno, 4.3).
         $final = '';
         foreach (($session['parts'] ?? []) as $byPart) {
             foreach ($byPart as $text) {
@@ -934,6 +932,19 @@ class OpenCodeAdapter extends StdioRpcAdapter
         }
         $hasContent = $final !== '' || $thinking !== '' || $hasTools;
 
+        $runId = $session['run_id'] ?? null;
+
+        // Sin contenido pendiente, pero el run YA esta adoptado (en vuelo):
+        // el idle llega en el MEDIO de un batch (uno por turno en el stream
+        // real) y el run pertenece al SIGUIENTE prompt — no se cierra aqui:
+        // se emite solo el idle y se conserva todo para el turno siguiente
+        // (run, buffers vacios, user_msgs_during_run).
+        if (! $hasContent && $runId !== null) {
+            $ev = $this->emitStatus($session, 'idle');
+
+            return $ev !== null ? [$ev] : [];
+        }
+
         // Los buffers se limpian SIEMPRE (D4): un turno terminado no deja
         // restos que contaminen al siguiente.
         $session['run_id'] = null;
@@ -946,7 +957,7 @@ class OpenCodeAdapter extends StdioRpcAdapter
 
         $out = [];
         // Sin run_id en memoria el turno no estaba (o ya no estaba) en
-        // vuelo. Un `idle` así SIN restos de contenido (el inicial de la
+        // vuelo. Un `idle` asi SIN restos de contenido (el inicial de la
         // sesion o uno re-emitido) no cierra nada.
         if ($runId === null) {
             // El busy puede haberse perdido (stream truncado, lector
@@ -1002,8 +1013,8 @@ class OpenCodeAdapter extends StdioRpcAdapter
      * de su prompt — emite el final + `run.end` UNA vez con el run_id en
      * vuelo (o adoptado de la cola durable, o generado como ultima linea)
      * y limpia los buffers de ese mensaje. Es lo que separa los turnos de
-     * un batch de prompt_async en bateria (un unico busy→idle para los
-     * N, no uno por turno).
+     * un batch de prompt_async en bateria (el stream emite un par busy→idle
+     * POR TURNO, no uno por batch).
      *
      * @return list<AgentEvent>
      */
