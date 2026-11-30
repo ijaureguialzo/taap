@@ -29,7 +29,7 @@
 ## 6. Validation
 
 - [ ] 6.1 Run the full test suite `php artisan test` (unit + feature). PRs must pass.
-- [ ] 6.2 Run `openspec validate remove-pi-approval-gate` (and `openspec status --change remove-pi-approval-gate`) and confirm the spec delta (agent-chat) applies cleanly.
+- [x] 6.2 Run `openspec validate remove-pi-approval-gate` (and `openspec status --change remove-pi-approval-gate`) and confirm the spec delta (agent-chat) applies cleanly.
 
 ## Workflow follow-up
 
