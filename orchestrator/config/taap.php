@@ -213,8 +213,12 @@ return [
            `TAAP_FS_ROOT` (mismo bind que fs_base). */
         'fs_host_base' => env('TAAP_FS_HOST_BASE', env('TAAP_FS_ROOT', '/var/lib/taap/fs')),
 
-        /* Topes (design Risks): upload y .zip con 413 descriptivo. */
-        'upload_max_size' => (int) env('TAAP_FS_UPLOAD_MAX_SIZE', 100 * 1024 * 1024),
+        /* Topes (design Risks): upload y .zip con 413 descriptivo. El de
+           subida gobierna las tres capas (configurable-upload-limits D1):
+           el entrypoint genera el ini de PHP y la regla de Livewire se
+           deriva de este mismo valor. Cambiarlo requiere recreate del
+           contenedor (el ini se escribe en el arranque). */
+        'upload_max_size' => (int) env('TAAP_FS_UPLOAD_MAX_SIZE', 1024 * 1024 * 1024),
         'zip_max_size' => (int) env('TAAP_FS_ZIP_MAX_SIZE', 256 * 1024 * 1024),
         'zip_max_files' => (int) env('TAAP_FS_ZIP_MAX_FILES', 10000),
     ],
