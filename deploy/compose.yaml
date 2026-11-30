@@ -90,6 +90,8 @@ services:
       # depender de los defectos del config (ver deploy/env.example).
       TAAP_FS_BASE: /data/fs
       TAAP_FS_HOST_BASE: ${TAAP_FS_ROOT:-/var/lib/taap/fs}
+      # Tope de subida unico para PHP + Livewire + app (ver env.example).
+      TAAP_FS_UPLOAD_MAX_SIZE: ${TAAP_FS_UPLOAD_MAX_SIZE:-1073741824}
     ports:
       - "${TAAP_PORT:-8000}:8000"
       - "${TAAP_WS_PORT:-8080}:8080"
@@ -155,6 +157,8 @@ services:
       SQUID_HOST: egress
       TAAP_FS_BASE: /data/fs
       TAAP_FS_HOST_BASE: ${TAAP_FS_ROOT:-/var/lib/taap/fs}
+      # Tope de subida unico para PHP + Livewire + app (ver env.example).
+      TAAP_FS_UPLOAD_MAX_SIZE: ${TAAP_FS_UPLOAD_MAX_SIZE:-1073741824}
       # Socket de Docker: los jobs de la cola default pueden tocar el
       # runtime (BridgeApplyConfig -> restart del contenedor en Pi/Hermes).
       # Sin el socket, restart() ve status null, cae en start() y el

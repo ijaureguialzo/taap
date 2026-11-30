@@ -9,6 +9,11 @@
 # No migra: las migraciones las aplica el orquestador (ejecutarlas dos veces
 # podria fallar al migrar en paralelo). Con la BD lista, el worker arranca
 # con exec (PID 1 = php artisan queue:work).
+#
+# Sin ini de subidas (configurable-upload-limits 2.2): el worker corre
+# SAPI CLI y no sirve peticiones HTTP — upload_max_filesize/post_max_size
+# no aplican aqui; el tope efectivo en cola es el de la app
+# (TAAP_FS_UPLOAD_MAX_SIZE via config).
 set -e
 
 DB_ATTEMPTS=24
