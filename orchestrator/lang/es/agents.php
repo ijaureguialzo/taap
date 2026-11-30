@@ -75,8 +75,4 @@ return [
     'logs_unavailable' => 'No se pudieron leer los logs (¿Docker caído?).',
     'logs_copy' => 'Copiar',
     'logs_copied' => 'Copiado',
-    'grants_title' => 'Grants de «siempre»',
-    'grants_empty' => 'Este agente no tiene grants guardados. Los comandos aprobados con «permitir siempre» aparecen aquí.',
-    'grants_revoke' => 'Revocar',
-    'grant_revoked' => 'Grant revocado.',
 ];

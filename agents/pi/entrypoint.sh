@@ -16,7 +16,6 @@
 #
 # La config (models.json, mcp.json) se monta en ~/.pi/agent/ (bind mount
 # writable desde el host). Pi lee de ~/.pi/agent/.
-# La extension taap-approval se copia a ~/.pi/agent/ (tambien writable).
 set -e
 [ -f /config/agent.env ] && { set -a; . /config/agent.env; set +a; }
 
@@ -25,11 +24,6 @@ set -e
 # subdirectorios existan (sessions y extensions pueden no estar en el host).
 mkdir -p "$HOME/.pi/agent/sessions"
 mkdir -p "$HOME/.pi/agent/extensions"
-
-# Copiar extension taap-approval si existe en el config mount
-if [ -f /config/taap-approval.ts ]; then
-    cp /config/taap-approval.ts "$HOME/.pi/agent/extensions/taap-approval.ts"
-fi
 
 SESSION_ID="${SESSION_ID:-$(date +%s)}"
 set -- --mode rpc \

@@ -109,6 +109,82 @@ class ConfigRendererTest extends TestCase
         $this->assertArrayNotHasKey('max_retries', $cfg2);
     }
 
+    /**
+     * Pi (remove-pi-approval-gate): el renderer de Pi ya no emite
+     * TAAP_APPROVE_TIMEOUT/TAAP_FS_RW/TAAP_FS_RO, ya no copia la extension
+     * de aprobaciones y no lleva contenido de grants: solo web-guard.
+     */
+    public function test_render_pi_omits_approval_gate_but_keeps_web_guard(): void
+    {
+        $user = User::factory()->create();
+        $provider = ModelProvider::factory()->create(['created_by' => $user->id]);
+        $model = Model::factory()->create([
+            'provider_id' => $provider->id,
+            'model_id' => 'qwen-1',
+            'name' => 'Qwen',
+        ]);
+        $agent = Agent::factory()->create([
+            'owner_id' => $user->id,
+            'runtime' => 'pi',
+            'model_id' => $model->id,
+            'config' => ['approval_timeout_seconds' => 45],
+        ]);
+        $token = AgentToken::issueFor($agent);
+        $token->save();
+
+        $base = $this->base();
+        (new ConfigRenderer($base))->render($agent);
+
+        $env = file_get_contents($base.'/'.$agent->id.'/config/agent.env');
+        $this->assertNotFalse($env);
+        $this->assertStringNotContainsString('TAAP_APPROVE', $env);
+        $this->assertStringNotContainsString('TAAP_FS_RW', $env);
+        $this->assertStringNotContainsString('TAAP_FS_RO', $env);
+
+        // La extension de aprobaciones y sus piezas quedan fuera del volumen;
+        // solo taap-web-guard.ts (+ su core) se copian.
+        $this->assertFileDoesNotExist($base.'/'.$agent->id.'/data/extensions/taap-approval.ts');
+        $this->assertFileDoesNotExist($base.'/'.$agent->id.'/data/taap-fs-policy.ts');
+        $this->assertFileDoesNotExist($base.'/'.$agent->id.'/data/taap-grants.ts');
+        $this->assertFileDoesNotExist($base.'/'.$agent->id.'/data/approvals.json');
+        $this->assertFileExists($base.'/'.$agent->id.'/data/extensions/taap-web-guard.ts');
+        $this->assertFileExists($base.'/'.$agent->id.'/data/taap-web-guard-core.ts');
+    }
+
+    /**
+     * Hermes (remove-pi-approval-gate D5): el config.yaml renderizado declara
+     * la aprobacion explícitamente (mode/timeout/cron_mode, los defaults
+     * efectivos del gateway) para que una actualización no cambie el
+     * comportamiento en silencio, y parsea como YAML valido.
+     */
+    public function test_render_hermes_declares_approvals_explicitly(): void
+    {
+        $user = User::factory()->create();
+        $provider = ModelProvider::factory()->create(['created_by' => $user->id]);
+        $model = Model::factory()->create([
+            'provider_id' => $provider->id,
+            'model_id' => 'hermes-model',
+            'name' => 'Hermes Model',
+        ]);
+        $agent = Agent::factory()->create([
+            'owner_id' => $user->id,
+            'runtime' => 'hermes',
+            'model_id' => $model->id,
+        ]);
+        $token = AgentToken::issueFor($agent);
+        $token->save();
+
+        $base = $this->base();
+        (new ConfigRenderer($base))->render($agent);
+
+        $raw = file_get_contents($base.'/'.$agent->id.'/data/config.yaml');
+        $this->assertNotFalse($raw);
+        $this->assertStringContainsString("approvals:\n  mode: smart\n  timeout: 300\n  cron_mode: deny\n", $raw);
+
+        $parsed = \Symfony\Component\Yaml\Yaml::parse($raw);
+        $this->assertSame(['mode' => 'smart', 'timeout' => 300, 'cron_mode' => 'deny'], $parsed['approvals']);
+    }
+
     public function test_render_pi_is_unchanged(): void
     {
         $user = User::factory()->create();

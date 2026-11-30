@@ -12,15 +12,18 @@ use Tests\TestCase;
 
 /**
  * Integracion extremo a extremo del runtime Pi con el FS compartido
- * (shared-filesystem 6.4): contenedor real taap/pi:local + gateway
- * sintético (modelo determinista que ordena comandos bash) + montados rw/ro.
+ * (shared-filesystem 6.4, sin gate de aprobaciones — remove-pi-approval-gate):
+ * contenedor real taap/pi:local + gateway sintético (modelo determinista que
+ * ordena comandos bash) + montados rw/ro.
  *
- * Es la verificacion de la tarea 6.4 "a traves del adapter Pi":
- *   - escritura en path rw  -> SE EJECUTA SIN approval.request (auto) y
- *     el fichero aparece en el arbol compartido;
- *   - escritura en path ro  -> approval.request (modo respetado); al
- *     aprobar, el comando FALLA (EROFS) y el error se reporta en el chat;
- *   - comando fuera de lo montado -> approval.request (flow actual).
+ * Pi no emite ninguna approval.request: los comandos corren directo. El
+ * aislamiento lo aportan los mounts :ro del kernel (y el contenedor), no un
+ * dialog:
+ *   - escritura en path rw  -> SE EJECUTA SIN approval.request y el fichero
+ *     aparece en el arbol compartido;
+ *   - escritura en path ro  -> SE EJECUTA SIN approval.request, pero el
+ *     kernel la rechaza (EROFS) y el error se reporta en el chat;
+ *   - comando fuera de lo montado -> SE EJECUTA SIN approval.request.
  *
  * Se SALTA sin Docker / sin la imagen / sin taap-orchestrator (deploy local).
  */
@@ -56,7 +59,7 @@ class PiRuntimeFsIntegrationTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_fs_mounts_drive_pi_approval_flow(): void
+    public function test_fs_mounts_drive_pi_without_approvals(): void
     {
         $user = $this->user();
         $provider = $this->providerOpenaiGateway($user);
@@ -87,55 +90,45 @@ class PiRuntimeFsIntegrationTest extends TestCase
         $agent = $this->pump($adapter, $agent, fn (Agent $a) => $a->status === AgentStatus::Idle, 180);
         $this->assertSame('idle', $agent->status->value, 'no llego a idle: '.json_encode($this->eventTypes()));
 
-        /* -- turno 1: escritura en RW -> auto-aprobado, sin dialog -- */
+        /* -- turno 1: escritura en RW -> sin dialog, el fichero aparece -- */
         $adapter->writeMessage($agent->refresh(), 'fsrw: ejecuta en bash: echo hola > /fs/ana/proyectos/hola.txt');
         $agent = $this->pump($adapter, $agent, fn (Agent $a) => $a->status === AgentStatus::Idle && $this->eventsOfType('run.end') !== [], 120);
 
-        $this->assertCount(0, $this->eventsOfType('approval.request'), 'rw no debe pedir aprobacion: '.json_encode($this->eventsOfType('approval.request')));
+        $this->assertCount(0, $this->eventsOfType('approval.request'), 'rw no debe pedir aprobacion (sin gate): '.json_encode($this->eventsOfType('approval.request')));
         // FUSE (fakeowner) en macOS: la propagacion contenedor->host tiene
         // retardo; reintenta la visibilidad (mismo patron que el test 6.2).
         $deadline = microtime(true) + 10;
         while (! file_exists($this->base.'/fs/ana/proyectos/hola.txt') && microtime(true) < $deadline) {
             usleep(250_000);
         }
-        $this->assertFileExists($this->base.'/fs/ana/proyectos/hola.txt', 'el auto-aprobado escribio en el arbol');
+        $this->assertFileExists($this->base.'/fs/ana/proyectos/hola.txt', 'el comando rw escribio en el arbol');
         $this->assertSame('hola', trim((string) File::get($this->base.'/fs/ana/proyectos/hola.txt')));
 
-        /* -- turno 2: escritura en RO -> dialog; al aprobar, falla (EROFS) -- */
+        /* -- turno 2: escritura en RO -> sin dialog, el kernel la rechaza -- */
         $adapter->writeMessage($agent->refresh(), 'fsro: ejecuta en bash: echo hola > /fs/ana/informes/hola.txt');
-        $agent = $this->pump($adapter, $agent, fn (Agent $a) => $a->status === AgentStatus::WaitingApproval, 120);
-
-        $approvals = $this->eventsOfType('approval.request');
-        $this->assertCount(1, $approvals, 'ro SÍ pide aprobacion: '.json_encode($this->eventTypes()));
-        $this->assertStringContainsString('/fs/ana/informes/hola.txt', (string) $approvals[0]['payload']['prompt']);
-
-        $adapter->resolveApproval($agent->refresh(), $approvals[0]['payload']['id'], true, 'once');
         $agent = $this->pump($adapter, $agent, fn (Agent $a) => $a->status === AgentStatus::Idle && count($this->eventsOfType('run.end')) >= 2, 120);
 
-        $this->assertFalse(file_exists($this->base.'/fs/ana/informes/hola.txt'), 'ro: no se pudo escribir');
+        $this->assertCount(0, $this->eventsOfType('approval.request'), 'ro no debe pedir aprobacion (sin gate): '.json_encode($this->eventsOfType('approval.request')));
+        $this->assertFalse(file_exists($this->base.'/fs/ana/informes/hola.txt'), 'ro: no se pudo escribir (EROFS)');
         $toolResults = $this->eventsOfType('tool.result');
         $lastTool = $toolResults ? $toolResults[count($toolResults) - 1] : null;
         $this->assertNotNull($lastTool, 'falta el tool.result del turno ro');
         $this->assertTrue((bool) $lastTool['payload']['ok'] === false || str_contains((string) $lastTool['payload']['summary'], 'read-only'), 'el error EROFS se vio: '.json_encode($lastTool['payload']));
-        $final = $this->eventsOfType('message.final');
-        $this->assertNotEmpty($final, 'el turno ro termino con mensaje en el chat');
 
-        /* -- turno 3: fuera de lo montado -> dialog (flow actual) -- */
+        /* -- turno 3: fuera de lo montado -> sin dialog, el comando se ejecuta -- */
         $adapter->writeMessage($agent->refresh(), 'fsfuera: ejecuta en bash: echo hola > /tmp/fuera.txt');
-        $agent = $this->pump($adapter, $agent, fn (Agent $a) => $a->status === AgentStatus::WaitingApproval, 120);
-
-        $approvals = $this->eventsOfType('approval.request');
-        $this->assertCount(2, $approvals, 'fuera SÍ pide aprobacion: '.json_encode($this->eventTypes()));
-        $this->assertStringContainsString('/tmp/fuera.txt', (string) $approvals[1]['payload']['prompt']);
-
-        $adapter->resolveApproval($agent->refresh(), $approvals[1]['payload']['id'], true, 'once');
         $agent = $this->pump($adapter, $agent, fn (Agent $a) => $a->status === AgentStatus::Idle && count($this->eventsOfType('run.end')) >= 3, 120);
 
-        /* -- turno 4: lectura en RO -> auto (sin dialog nuevo) -- */
+        $this->assertCount(0, $this->eventsOfType('approval.request'), 'fuera no debe pedir aprobacion (sin gate): '.json_encode($this->eventsOfType('approval.request')));
+        $toolResults = $this->eventsOfType('tool.result');
+        $lastTool = $toolResults[count($toolResults) - 1];
+        $this->assertTrue((bool) $lastTool['payload']['ok'], 'el comando fuera de los mounts se ejecuto: '.json_encode($lastTool['payload']));
+
+        /* -- turno 4: lectura en RO -> sin dialog -- */
         $adapter->writeMessage($agent->refresh(), 'fsread: ejecuta en bash: cat /fs/ana/informes/seed.txt');
         $agent = $this->pump($adapter, $agent, fn (Agent $a) => $a->status === AgentStatus::Idle && count($this->eventsOfType('run.end')) >= 4, 120);
 
-        $this->assertCount(2, $this->eventsOfType('approval.request'), 'lectura en ro no pide aprobacion: '.json_encode($this->eventTypes()));
+        $this->assertCount(0, $this->eventsOfType('approval.request'), 'lectura en ro no debe pedir aprobacion: '.json_encode($this->eventsOfType('approval.request')));
         $toolResults = $this->eventsOfType('tool.result');
         $lastTool = $toolResults[count($toolResults) - 1];
         $this->assertStringContainsString('contenido-semilla', (string) $lastTool['payload']['summary']);

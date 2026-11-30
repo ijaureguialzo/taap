@@ -267,28 +267,6 @@ class ConfigRenderer
         if ($prompt = $this->promptWithFs($agent)) {
             $env[] = 'SYSTEM_PROMPT='.escapeshellarg($prompt);
         }
-        // Timeout de aprobacion (config `approval_timeout_seconds`, como
-        // Codex): el extension auto-resuelve el select con `undefined` al
-        // vencer y el adapter auto-resuelve como deny al expirar.
-        if (isset($config['approval_timeout_seconds'])) {
-            $env[] = 'export TAAP_APPROVE_TIMEOUT='.((int) $config['approval_timeout_seconds'] * 1000);
-        }
-        // FS compartido (6.4): la extension de aprobacion auto-aprueba los
-        // comandos que quedan dentro de estos paths (rw = lectura+escritura,
-        // ro = lectura). "export " para que llegue al proceso pi aunque el
-        // entrypoint no use "set -a". Sin montados: no se exportan.
-        if ($rw = $this->exposedMounts($agent)
-            ->filter(fn ($m) => $m->mode === FsMountMode::ReadWrite)
-            ->map(fn ($m) => '/fs'.$this->canonicalPath((string) $m->path))
-            ->implode(',')) {
-            $env[] = 'export TAAP_FS_RW='.$rw;
-        }
-        if ($ro = $this->exposedMounts($agent)
-            ->filter(fn ($m) => $m->mode === FsMountMode::ReadOnly)
-            ->map(fn ($m) => '/fs'.$this->canonicalPath((string) $m->path))
-            ->implode(',')) {
-            $env[] = 'export TAAP_FS_RO='.$ro;
-        }
         File::put($dir.'/config/agent.env', implode("\n", $env)."\n");
 
         // /data/models.json -> provider "taap" = Model Proxy del orquestador
@@ -324,33 +302,17 @@ class ConfigRenderer
         }
         File::put($dir.'/data/mcp.json', json_encode(['mcpServers' => $mcpServers === [] ? new \stdClass : $mcpServers], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
 
-        // /data/extensions/taap-approval.ts -> extension que pide confirmacion
-        // antes de cada bash (-> extension_ui_request -> approval.request),
-        // con la politica de auto-aprobacion del FS (shared-filesystem 6.4).
-        $ext = base_path('resources/agents/pi/taap-approval.ts');
-        if (is_file($ext)) {
+        // /data/extensions/taap-web-guard.ts -> bot-detection (reescribe
+        // el resultado de un challenge anti-bot por un mensaje claro).
+        $guard = base_path('resources/agents/pi/taap-web-guard.ts');
+        if (is_file($guard)) {
             File::ensureDirectoryExists($dir.'/data/extensions');
-            File::copy($ext, $dir.'/data/extensions/taap-approval.ts');
-            // /data/extensions/taap-web-guard.ts -> bot-detection (reescribe
-            // el resultado de un challenge anti-bot por un mensaje claro).
-            $guard = base_path('resources/agents/pi/taap-web-guard.ts');
-            if (is_file($guard)) {
-                File::copy($guard, $dir.'/data/extensions/taap-web-guard.ts');
-            }
+            File::copy($guard, $dir.'/data/extensions/taap-web-guard.ts');
             $guardCore = base_path('resources/agents/pi/taap-web-guard-core.ts');
             if (is_file($guardCore)) {
+                // FUERA de /extensions (pi auto-carga todo *.ts de alli y
+                // exigiria un factory default): vive en la raiz del data.
                 File::copy($guardCore, $dir.'/data/taap-web-guard-core.ts');
-            }
-            // FUERA de /extensions (pi auto-carga todo *.ts de alli y
-            // exigiria un factory default): vive en la raiz del data.
-            File::copy(
-                base_path('resources/agents/pi/taap-fs-policy.ts'),
-                $dir.'/data/taap-fs-policy.ts',
-            );
-            // /data/taap-grants.ts -> logica de grants de «siempre» (misma
-            // regla de ubicacion: fuera de /extensions, raiz del data).
-            if (is_file($grants = base_path('resources/agents/pi/taap-grants.ts'))) {
-                File::copy($grants, $dir.'/data/taap-grants.ts');
             }
         }
 
@@ -386,6 +348,14 @@ class ConfigRenderer
 '
             .'_config_version: 53
 ';
+
+        // Aprobaciones explícitas (D5): el valor efectivo es el default del
+        // gateway - mode smart, timeout 300, cron_mode deny -; lo declaramos
+        // en el propio renderizado para que una actualización de imagen del
+        // gateway no cambie el comportamiento en silencio. El shape lo fija el
+        // DEFAULT_CONFIG del gateway (mode/timeout/cron_mode; demás claves
+        // quedan en su default).
+        $yaml .= "approvals:\n  mode: smart\n  timeout: 300\n  cron_mode: deny\n";
 
         // WAL no es fiable sobre virtiofs (Docker Desktop macOS).
         $yaml .= "database:\n  journal_mode: \"delete\"\n";

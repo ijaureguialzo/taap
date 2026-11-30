@@ -8,6 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
+        Schema::dropIfExists('agent_approval_grants');
+    }
+
+    public function down(): void
+    {
         Schema::create('agent_approval_grants', function (Blueprint $table) {
             $table->id();
             $table->foreignId('agent_id')->constrained('agents')->cascadeOnDelete();
@@ -17,10 +22,5 @@ return new class extends Migration
 
             $table->unique(['agent_id', 'command'], 'approval_grants_agent_command_unique');
         });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('agent_approval_grants');
     }
 };

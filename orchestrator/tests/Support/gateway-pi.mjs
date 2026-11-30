@@ -3,10 +3,10 @@
 // Misma semantica que gateway-chat.mjs pero con los escenarios de la tarea
 // 6.4: el gateway es el "modelo" determinista que ordena comandos bash.
 //
-//   user con "fsrw"    -> tool bash `echo hola > /fs/ana/proyectos/hola.txt` (rw: auto)
-//   user con "fsro"    -> tool bash `echo hola > /fs/ana/informes/hola.txt` (ro: aprobacion)
-//   user con "fsfuera" -> tool bash `echo hola > /tmp/fuera.txt`      (fuera: aprobacion)
-//   user con "fsread"  -> tool bash `cat /fs/ana/informes/seed.txt`    (ro: auto)
+//   user con "fsrw"    -> tool bash `echo hola > /fs/ana/proyectos/hola.txt` (rw: kernel ok)
+//   user con "fsro"    -> tool bash `echo hola > /fs/ana/informes/hola.txt` (ro: EROFS)
+//   user con "fsfuera" -> tool bash `echo hola > /tmp/fuera.txt`      (fuera: kernel ok)
+//   user con "fsread"  -> tool bash `cat /fs/ana/informes/seed.txt`    (ro: lectura)
 //   tool result        -> texto de confirmacion (detecta el fallo EROFS)
 import http from 'node:http';
 import fs from 'node:fs';

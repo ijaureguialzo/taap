@@ -93,46 +93,11 @@ class ChatService
 
         $this->sink->dispatch($agent, AgentEvent::approvalResolved(null, $approvalId, $approved, $option));
 
-        // Grant de «siempre» (agent-approval-grants): solo con la opción
-        // «always» y con comando registrado en la peticion pendiente. La
-        // BD es la fuente de verdad; el fichero /data/approvals.json se
-        // regenera en el mismo paso (ApprovalGrants::add/revoke).
-        if ($option === 'always' && $approved) {
-            $this->persistGrant($agent, $user, $approvalId);
-        }
-
         if ($agent->runtime === AgentRuntime::Hermes) {
             $this->spawnHermesTurn($agent, null, $approved ? '[aprobado] Continúa.' : '[denegado] Detente.');
-        } else {
+        } elseif ($agent->runtime !== AgentRuntime::Pi) {
+            // Pi no tiene superficie de aprobaciones: no se dispatcha.
             BridgeResolveApproval::dispatch($agent->id, $approvalId, $approved, $option)->onQueue('taap-bridge');
-        }
-    }
-
-    /**
-     * Persistir el grant de «siempre» del comando registrado en la petición
-     * pendiente. Silencioso/no bloqueante: un comando ausente no debe impedir
-     * al agente continuar con la respuesta.
-     */
-    protected function persistGrant(Agent $agent, User $user, string $approvalId): void
-    {
-        $row = \App\Models\AgentEventRow::where('agent_id', $agent->id)
-            ->where('type', 'approval.request')
-            ->where('payload->id', $approvalId)
-            ->latest('occurred_at')
-            ->first();
-        $command = $row?->payload['command'] ?? null;
-
-        if (! is_string($command) || trim($command) === '') {
-            return;
-        }
-
-        $grant = \App\Support\ApprovalGrants::add($agent, $command, $user->id);
-
-        if ($user->isAdmin()) {
-            app(\App\Services\AuditLogger::class)->log($user, 'agent.approval.granted', 'agent', (string) $agent->id, [
-                'command' => $grant->command,
-                'agent_name' => $agent->name,
-            ]);
         }
     }
 
