@@ -40,7 +40,7 @@ El administrador SHALL poder navegar y gestionar todo el árbol físico en el ex
 - **THEN** el sistema pide confirmación explícita y, al confirmar, lo borra recursivamente
 
 ### Requirement: Explorador web de ficheros
-El sistema SHALL ofrecer una sección web accesible desde el menú superior como "Archivos", visible para todos los usuarios autenticados, que muestre un árbol navegable de carpetas y ficheros. El usuario SHALL poder crear carpetas, subir ficheros, renombrar carpetas y ficheros y borrar carpetas y ficheros; el borrado de carpetas, por ser recursivo, SHALL requerir confirmación.
+El sistema SHALL ofrecer una sección web accesible desde el menú superior como "Archivos", visible para todos los usuarios autenticados, que muestre un árbol navegable de carpetas y ficheros. Solo las carpetas SHALL ser navegables desde su nombre: el nombre de un fichero se muestra como texto sin enlace de navegación, y sus acciones (descargar, renombrar, borrar) permanecen disponibles. El usuario SHALL poder crear carpetas, subir ficheros, renombrar carpetas y ficheros y borrar carpetas y ficheros; el borrado de carpetas, por ser recursivo, SHALL requerir confirmación.
 
 #### Scenario: Crear carpeta y subir fichero
 - **WHEN** un usuario crea la carpeta `datos/pruebas` y sube `fichero.txt` dentro de ella
@@ -53,6 +53,10 @@ El sistema SHALL ofrecer una sección web accesible desde el menú superior como
 #### Scenario: Nombre inválido
 - **WHEN** un usuario crea o renombra una entrada con un nombre que contiene caracteres no válidos para el sistema de archivos o que ya existe en el destino
 - **THEN** el sistema lo rechaza con un error de validación y no modifica nada
+
+#### Scenario: El nombre de un fichero no navega
+- **WHEN** un usuario ve un fichero en el explorador
+- **THEN** su nombre se muestra como texto sin enlace (no hay acción de navegación sobre él) y sus acciones de descargar, renombrar y borrar siguen disponibles
 
 ### Requirement: Límite de tamaño de subida configurable
 El sistema SHALL aplicar un único límite de tamaño de subida definido por el despliegue mediante variables de entorno, con 1 GiB como valor por defecto. Ese límite SHALL ser coherente en el explorador web y en la API: las capas intermedias (intérprete PHP, subida temporal de la interfaz y tope de aplicación) no SHALL imponer un tope efectivo menor que el configurado.
@@ -81,7 +85,7 @@ El usuario y el administrador SHALL poder descargar desde el explorador cualquie
 - **THEN** el sistema le proporciona `datos.zip`, que al descomprimirlo reproduce el árbol completo de la carpeta con rutas relativas
 
 ### Requirement: Configuración de carpetas por agente
-La configuración de cada agente SHALL permitir añadir, editar y borrar múltiples carpetas del sistema de archivos compartido, cada una con un modo `desactivada`, `solo lectura` o `lectura/escritura`. El propietario del agente solo podrá seleccionar carpetas dentro de su propio directorio de usuario; el administrador podrá seleccionar cualquier carpeta del árbol. Una carpeta en modo `desactivada` no SHALL estar expuesta al agente.
+La configuración de cada agente SHALL permitir añadir, editar y borrar múltiples carpetas del sistema de archivos compartido, cada una con un modo `desactivada`, `solo lectura` o `lectura/escritura`. El propietario del agente solo podrá seleccionar carpetas dentro de su propio directorio de usuario; el administrador podrá seleccionar cualquier carpeta del árbol. El navegador del selector SHALL listar únicamente carpetas: los ficheros no aparecen en él. Una carpeta en modo `desactivada` no SHALL estar expuesta al agente.
 
 #### Scenario: El propietario añade una carpeta
 - **WHEN** el propietario añade la carpeta `/proyectos` de su propio directorio con modo lectura/escritura a su agente
@@ -94,6 +98,10 @@ La configuración de cada agente SHALL permitir añadir, editar y borrar múltip
 #### Scenario: Cambio de modo
 - **WHEN** se cambia y guarda el modo de una carpeta configurada
 - **THEN** el contenedor del agente se re-provisiona con los nuevos montajes y el agente reanuda su sesión sin perder estado
+
+#### Scenario: El selector solo lista carpetas
+- **WHEN** un usuario navega por el selector de carpetas compartidas de un agente en una ruta que contiene ficheros y carpetas
+- **THEN** solo ve las carpetas: ningún fichero aparece en la lista del selector
 
 ### Requirement: Aislamiento de rutas del agente
 Un agente solo SHALL poder leer y escribir las carpetas configuradas en su configuración y los ficheros y subdirectorios que contengan, de forma recursiva. El agente no SHALL poder leer ni escribir ninguna otra ruta, ni al mismo nivel ni a niveles superiores, ni crear entradas fuera de las carpetas configuradas. La restricción SHALL ser impuesta por el propio contenedor, no por convención.
@@ -129,7 +137,7 @@ Varios agentes SHALL poder conectar la misma carpeta del sistema de archivos com
 - **THEN** el otro agente puede leer el fichero y el propietario lo ve en su explorador
 
 ### Requirement: Formato de rutas Unix
-Todas las rutas del sistema de archivos SHALL mostrarse en formato Unix (comenzando por `/`, sin barra final, sin componentes `.` o `..`), p. ej. `/datos/pruebas/fichero.txt`. En las vistas del propietario del agente (su explorador y la configuración del agente) las rutas se presentarán relativas a su directorio de usuario; en las vistas del administrador y en las referencias del propio agente se presentarán relativas a la raíz física.
+Todas las rutas del sistema de archivos SHALL mostrarse en formato Unix (comenzando por `/`, sin barra final, sin componentes `.` o `..`), p. ej. `/datos/pruebas/fichero.txt`. En las vistas del propietario del agente (su explorador y la configuración del agente) las rutas se presentarán relativas a su directorio de usuario; en las vistas del administrador y en las referencias del propio agente se presentarán relativas a la raíz física. El punto de montaje interno del contenedor del agente no SHALL aparecer como prefijo en ninguna vista de usuario.
 
 #### Scenario: El mismo fichero en distintas vistas
 - **WHEN** la usuaria `ana` tiene un fichero en `proyectos/ideas.txt` de su directorio de inicio
@@ -138,6 +146,10 @@ Todas las rutas del sistema de archivos SHALL mostrarse en formato Unix (comenza
 #### Scenario: Ruta no canónica
 - **WHEN** un cliente (interfaz o API) solicita una ruta que no está en formato canónico (relativa, con barras dobles, con `..` o con barra final)
 - **THEN** el sistema la normaliza a su forma canónica o, si al resolverla queda fuera de la raíz permitida, la rechaza con error
+
+#### Scenario: Carpetas conectadas sin prefijo de montaje
+- **WHEN** un usuario ve la lista de carpetas compartidas ya conectadas en la ficha de un agente
+- **THEN** cada ruta se presenta en la notación de su vista (relativa a su directorio de usuario si es el propietario, relativa a la raíz física si es administrador), sin el prefijo del punto de montaje interno del agente
 
 ### Requirement: API estable para clientes
 El sistema SHALL exponer las operaciones del sistema de archivos compartido (listado, crear carpeta, renombrado, borrado, subida, descarga de fichero y descarga de carpeta en .zip) a través de la API pública v1 con autenticación por token, con un contrato versionado y estable. La raíz sobre la que operan las peticiones SHALL resolverse en el servidor según el rol del usuario autenticado, de modo que la futura app iOS pueda implementar la misma funcionalidad sin cambios de contrato.
