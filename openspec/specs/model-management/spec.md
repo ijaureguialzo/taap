@@ -18,11 +18,19 @@ El administrador SHALL poder definir proveedores de modelos con nombre, URL base
 - **THEN** el sistema reporta el fallo y marca el proveedor como no sano
 
 ### Requirement: Model list discovery
-Para los proveedores OpenAI-compatible, el sistema SHALL obtener la lista de modelos desde la ruta de modelos del endpoint cuando el admin lo guarda, permitiendo al admin editar manualmente la lista obtenida.
+Para todo proveedor, cualquiera que sea el formato de su API (compatible con OpenAI o con Anthropic), el sistema SHALL obtener la lista de modelos desde la ruta de modelos del endpoint cuando el admin lo guarda o comprueba la conectividad, permitiendo al admin editar manualmente la lista obtenida.
 
 #### Scenario: Auto-discovery
 - **WHEN** el admin guarda un proveedor OpenAI-compatible
 - **THEN** los modelos disponibles se pueblan desde el endpoint y el admin puede añadir o quitar modelos de la lista
+
+#### Scenario: Auto-discovery Anthropic
+- **WHEN** el admin guarda un proveedor de formato Anthropic con endpoint y clave válidos
+- **THEN** los modelos disponibles se pueblan desde la ruta de modelos del endpoint Anthropic y el admin puede añadir o quitar modelos de la lista
+
+#### Scenario: Comprobar la conectividad
+- **WHEN** el admin pulsa «comprobar conectividad» de un proveedor cuyo endpoint responde con una lista de modelos válida
+- **THEN** los modelos ausentes se crean en el catálogo (el descubrimiento no altera ni elimina los existentes) y el sistema lo muestra al admin
 
 ### Requirement: Per-agent model selection
 El usuario SHALL poder elegir por agente un modelo de entre los proveedores cuyo formato sea compatible con el runtime del agente según las capacidades declaradas en el registro; el sistema SHALL excluir de la selección los modelos de proveedores con formato incompatible en todas las superficies de selección (web, app y API). El modelo seleccionado SHALL mostrarse en el agente. Cambiar el modelo SHALL surtir efecto en el agente sin perder su sesión.
@@ -161,12 +169,16 @@ La respuesta de la lista de modelos SHALL incluir, para cada modelo, el formato 
 
 ### Requirement: El sondeo de salud presenta la misma identidad que el proxy
 La comprobación de salud de un proveedor SHALL usar la misma identidad
-upstream que el proxy de modelos hacia ese proveedor: con un `base_url` en
+upstream que el proxy de modelos hacia ese proveedor, tanto en la
+autenticación como en el `Host`: con un `base_url` en
 `host.docker.internal`, el sondeo SHALL presentar como `Host`
 `127.0.0.1[:puerto]` — la dirección por la que el gateway se ve a sí mismo,
-igual que el proxy. Un gateway que sirva el tráfico de agentes a través del
-proxy SHALL marcarse sano: el veredicto no depende del alias de red del
-contenedor orquestador.
+igual que el proxy; y SHALL autenticar con el esquema del formato del
+proveedor — `x-api-key` y `anthropic-version` para Anthropic,
+`Authorization: Bearer` para el resto. Un gateway que sirva el tráfico de
+agentes a través del proxy SHALL marcarse sano: el veredicto no depende
+del alias de red del contenedor orquestador ni de una autenticación
+distinta de la que el proxy usa.
 
 #### Scenario: Gateway con restricción de Host
 - **WHEN** un gateway OpenAI-compatible (p. ej. llama.cpp con
@@ -181,6 +193,12 @@ contenedor orquestador.
 - **THEN** la comprobación de salud del mismo proveedor devuelve el mismo
   veredicto que el tráfico real (no sano solo si el gateway también falló
   para el proxy)
+
+#### Scenario: Endpoint Anthropic con clave válida
+- **WHEN** se comprueba la salud de un proveedor de formato Anthropic con
+  clave válida
+- **THEN** el sondeo envía `x-api-key` y `anthropic-version` (no
+  `Authorization: Bearer`), recibe 200 y el proveedor queda marcado sano
 
 ### Requirement: Model usage persistence
 El sistema SHALL persistir, por petición a través del Model Proxy, una entrada de uso con el agente, el proveedor, el modelo, los tokens de entrada/salida (cuando el upstream los declare), el código de estado upstream y la latencia, para consolidar costes y detectar comportamientos anómalos. La persistencia SHALL ser best-effort: si la escritura falla, la respuesta del proxy se sirve igualmente.
