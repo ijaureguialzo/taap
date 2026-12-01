@@ -105,6 +105,10 @@ El usuario SHALL poder activar o desactivar el acceso a Internet de cada agente,
 - **WHEN** un usuario guarda el toggle de Internet de un agente con una lista de sitios definida y lo desactiva/activa
 - **THEN** con Internet desactivado el agente alcanza únicamente hosts de modelo; con Internet activado, el agente alcanza hosts de modelo y los sitios listados (o cualquier sitio si la lista contiene `*` como única entrada)
 
+#### Scenario: Internet toggle reflects immediately in the web UI
+- **WHEN** un usuario activa el toggle de Internet de un agente en la ficha web
+- **THEN** el cuadro de sitios permitidos se habilita de inmediato (sin guardar ni recargar), y al desactivarlo el cuadro se deshabilita de nuevo y la nota «Internet desactivado» se muestra
+
 ### Requirement: Per-agent allowed sites
 El usuario SHALL definir por agente una lista de sitios permitidos (hostnames) en la configuración del agente (web, API e iOS, validada en servidor); los sitios son accesibles al agente a través del proxy de egress en adición a los hosts de modelo, siempre accesibles. Una entrada literal `*` como única entrada otorga acceso a cualquier sitio. Los cambios en la lista o en el toggle de Internet SHALL reconfigurar el proxy de egress sin recrear ni reiniciar el contenedor del agente.
 
