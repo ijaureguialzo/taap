@@ -85,6 +85,17 @@ El sistema SHALL persistir los grants de «permitir siempre» como comandos exac
 - **WHEN** un usuario tiene dos agentes y aprueba «siempre» el mismo comando en uno
 - **THEN** el comando se auto-aprueba en el agente aprobado y sigue pidiendo dialog en el otro
 
+### Requirement: Pending approval resolved on restart
+Cuando un agente se reinicia — por cambio de configuración, comando manual o recreación —, el sistema SHALL resolver las aprobaciones pendientes del agente (igual que al detenerse) y los clientes SHALL dejar de mostrar la tarjeta de aprobación fantasma en el chat.
+
+#### Scenario: Approval card disappears on restart
+- **WHEN** el agente está esperando aprobación, el usuario aplica un cambio de configuración que provoca restart, y el agente vuelve a su ciclo normal
+- **THEN** la web y la app muestran el chat sin la tarjeta de aprobación pendiente
+
+#### Scenario: Approval survives restart of idle agent
+- **WHEN** el agente está esperando aprobación y el usuario NO aplica ningún cambio
+- **THEN** la tarjeta de aprobación sigue visible hasta que el usuario la resuelva o el turno termine
+
 ### Requirement: Activity timeline
 El sistema SHALL registrar una línea de tiempo del trabajo del agente (cambios de estado, eventos clave, resúmenes de trabajo completado) para que un usuario ausente pueda revisar lo sucedido a su vuelta.
 
