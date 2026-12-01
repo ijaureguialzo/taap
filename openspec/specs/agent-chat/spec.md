@@ -46,6 +46,14 @@ Cuando el runtime solicite aprobación para una acción, el sistema SHALL presen
 - **WHEN** el agente solicita aprobación para ejecutar un comando y el usuario la rechaza
 - **THEN** el agente continúa sin ejecutar la acción y reporta el desenlace en el chat
 
+#### Scenario: Approve once
+- **WHEN** el usuario selecciona «aceptar una vez»
+- **THEN** el comando se ejecuta, el sistema no persiste ningún grant y el mismo comando vuelve a pedir dialog en el siguiente uso
+
+#### Scenario: Approve always
+- **WHEN** el usuario selecciona «permitir siempre»
+- **THEN** el sistema persiste un grant de comando exacto para el agente y el mismo comando se auto-aprueba en usos posteriores
+
 #### Scenario: Approve from mobile
 - **WHEN** el usuario está en la aplicación móvil y el agente solicita una aprobación
 - **THEN** el usuario puede aceptarla desde la app y el agente prosigue
@@ -57,6 +65,25 @@ Cuando el runtime solicite aprobación para una acción, el sistema SHALL presen
 #### Scenario: Pi never prompts
 - **WHEN** un agente Pi ejecuta un comando o cualquier acción (bash, escrituras, lectura)
 - **THEN** no se presenta ninguna solicitud de aprobación en el chat y ningún grant es persistido ni auto-aprobado
+
+### Requirement: Persistent approval grants
+El sistema SHALL persistir los grants de «permitir siempre» como comandos exactos, por agente: un comando ya aprobado con «siempre» por el dueño del agente se auto-aprueba en turnos y arranques posteriores sin volver a presentar la solicitud, y cada grant puede revocarse. Los grants SHALL ser no aplicables entre agentes: aprobar un comando en un agente no lo auto-aprueba en otro.
+
+#### Scenario: Grant survives restart
+- **WHEN** un usuario aprueba «siempre» un comando en uno de sus agentes que soporta aprobaciones y el agente se reinicia después
+- **THEN** el mismo comando se auto-aprueba sin volver a pedir dialog
+
+#### Scenario: Grant revoked
+- **WHEN** el usuario revoca un grant existente desde la web o la API
+- **THEN** el comando vuelve a pedir dialog en el siguiente uso
+
+#### Scenario: Grants file unreadable
+- **WHEN** el agente arranca sin un fichero de grants legible o válido
+- **THEN** el sistema presenta el dialog de aprobación como si no hubiera grants (nunca auto-aprueba a ciegas)
+
+#### Scenario: Grants are per-agent
+- **WHEN** un usuario tiene dos agentes y aprueba «siempre» el mismo comando en uno
+- **THEN** el comando se auto-aprueba en el agente aprobado y sigue pidiendo dialog en el otro
 
 ### Requirement: Activity timeline
 El sistema SHALL registrar una línea de tiempo del trabajo del agente (cambios de estado, eventos clave, resúmenes de trabajo completado) para que un usuario ausente pueda revisar lo sucedido a su vuelta.
