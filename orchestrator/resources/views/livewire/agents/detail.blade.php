@@ -197,11 +197,10 @@
                             <label class="form-label small" for="d-allowed-sites">{{ __('agents.allowed_sites') }}</label>
                             <textarea id="d-allowed-sites" wire:model="allowed_sites_text" rows="3"
                                       class="form-control form-control-sm" placeholder="example.com"
+                                      x-bind:disabled="!$wire.internet_enabled"
                                       @if (! $internet_enabled) disabled @endif></textarea>
                             <small class="text-muted">{{ __('agents.allowed_sites_hint') }}</small>
-                            @if (! $internet_enabled)
-                                <small class="text-muted d-block">{{ __('agents.allowed_sites_ignored') }}</small>
-                            @endif
+                            <small x-cloak x-show="!$wire.internet_enabled" class="text-muted d-block">{{ __('agents.allowed_sites_ignored') }}</small>
                             @error('allowed_sites_text')
                                 <small class="text-danger d-block">{{ $message }}</small>
                             @enderror

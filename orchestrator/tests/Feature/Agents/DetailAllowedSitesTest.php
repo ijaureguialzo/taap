@@ -60,7 +60,7 @@ class DetailAllowedSitesTest extends TestCase
         app()->setLocale('es');
     }
 
-    protected function detail(int $syncCount = 1)
+    protected function detail(int $syncCount = 1, ?Agent $agent = null)
     {
         // El componente mount() carga el agente; configuramos el mock de
         // egress por test (una llamada al guardar, cero al rechazar).
@@ -72,7 +72,16 @@ class DetailAllowedSitesTest extends TestCase
         }
         $this->app->instance(EgressSync::class, $this->egressMock);
 
-        return Livewire::test(Detail::class, ['agent' => $this->agent]);
+        return Livewire::test(Detail::class, ['agent' => $agent ?? $this->agent]);
+    }
+
+    /** Etiqueta <textarea> de sitios permitidos (sin el binding x-bind). */
+    protected function allowedSitesTextareaTag(string $html): string
+    {
+        $this->assertMatchesRegularExpression('/<textarea id="d-allowed-sites"[^>]*>/', $html);
+        preg_match('/<textarea id="d-allowed-sites"[^>]*>/', $html, $matches);
+
+        return preg_replace('/\bx-bind:disabled="[^"]*"/', '', (string) ($matches[0] ?? ''));
     }
 
     public function test_valid_sites_persist_and_reconfigure_egress(): void
@@ -165,5 +174,45 @@ class DetailAllowedSitesTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertTrue($this->agent->refresh()->internet_enabled);
+    }
+
+    public function test_allowed_sites_textbox_is_disabled_when_internet_is_off(): void
+    {
+        $this->actingAs($this->owner);
+
+        $html = $this->detail(0)->html();
+
+        $this->assertStringContainsString('x-bind:disabled="!$wire.internet_enabled"', $html);
+        $this->assertStringContainsString('disabled', $this->allowedSitesTextareaTag($html));
+    }
+
+    public function test_allowed_sites_textbox_is_enabled_when_internet_is_on(): void
+    {
+        $this->actingAs($this->owner);
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->owner->id,
+            'name' => 'Con Internet',
+            'runtime' => AgentRuntime::Pi,
+            'status' => AgentStatus::Idle,
+            'internet_enabled' => true,
+        ]);
+
+        $html = $this->detail(0, $agent)->html();
+
+        $this->assertStringContainsString('x-bind:disabled="!$wire.internet_enabled"', $html);
+        $this->assertStringNotContainsString('disabled', $this->allowedSitesTextareaTag($html));
+    }
+
+    public function test_ignored_note_is_always_in_the_dom(): void
+    {
+        $this->actingAs($this->owner);
+
+        $html = $this->detail(0)->html();
+
+        // La nota no depende del render de servidor (es una reacción cliente
+        // al toggle): siempre presente en el DOM con su hidratación de Alpine.
+        $this->assertStringContainsString('x-cloak', $html);
+        $this->assertStringContainsString('x-show="!$wire.internet_enabled"', $html);
+        $this->assertStringContainsString('Internet está desactivado', $html);
     }
 }

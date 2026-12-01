@@ -790,3 +790,9 @@ html.js time.tl-time:not(.is-ready) {
     padding-left: 1.25rem;
     margin: 0.25rem 0 0.5rem;
 }
+
+/* Alpine: elementos con x-cloak quedan ocultos hasta que Alpine inicializa
+   (sin flash de contenido no hidratado). */
+[x-cloak] {
+    display: none !important;
+}
