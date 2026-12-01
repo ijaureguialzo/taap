@@ -55,6 +55,52 @@ class IndexTest extends TestCase
         $this->assertNotNull($p->last_checked_at);
     }
 
+    public function test_check_discovers_models_from_the_probe_response(): void
+    {
+        Http::fake(['*' => Http::response(['data' => [
+            ['id' => 'gpt-4o'],
+            ['id' => 'gpt-4o-mini'],
+        ]], 200)]);
+        $p = $this->provider();
+
+        Livewire::test(Index::class)
+            ->call('check', $p->id)
+            ->assertSee('Conectado correctamente. 2 modelos nuevos descubiertos.');
+
+        $modelIds = Model::where('provider_id', $p->id)->pluck('model_id')->all();
+        sort($modelIds);
+        $this->assertSame(['gpt-4o', 'gpt-4o-mini'], $modelIds);
+    }
+
+    public function test_check_does_not_duplicate_curated_models(): void
+    {
+        Http::fake(['*' => Http::response(['data' => [
+            ['id' => 'gpt-4o'],
+            ['id' => 'gpt-4o-mini'],
+        ]], 200)]);
+        $p = $this->provider();
+        $existing = Model::factory()->create([
+            'provider_id' => $p->id,
+            'model_id' => 'gpt-4o',
+            'name' => 'Mi GPT curado',
+        ]);
+
+        Livewire::test(Index::class)->call('check', $p->id);
+
+        $this->assertSame('Mi GPT curado', $existing->refresh()->name);
+        $this->assertCount(2, Model::where('provider_id', $p->id)->get());
+    }
+
+    public function test_check_failure_does_not_discover_models(): void
+    {
+        Http::fake(['*' => Http::response('boom', 500)]);
+        $p = $this->provider();
+
+        Livewire::test(Index::class)->call('check', $p->id);
+
+        $this->assertSame(0, Model::where('provider_id', $p->id)->count());
+    }
+
     public function test_check_http_error_persists_error_status(): void
     {
         Http::fake(['*' => Http::response(['error' => 'boom'], 500)]);

@@ -11,6 +11,7 @@ return [
     'type' => 'Formato',
     'check' => 'Comprobar conectividad',
     'check_ok' => 'Conectado correctamente.',
+    'check_ok_discovered' => 'Conectado correctamente. :count modelos nuevos descubiertos.',
     'check_fail' => 'No se pudo conectar.',
     'saved' => 'Guardado.',
     'saved_unhealthy' => 'Guardado, pero el endpoint no respondió (marcado no sano).',

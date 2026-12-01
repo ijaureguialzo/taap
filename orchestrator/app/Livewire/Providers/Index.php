@@ -158,7 +158,7 @@ class Index extends Component
 
         $p = ModelProvider::findOrFail($id);
 
-        [$ok, , $code] = $this->probe($p, $p->api_key);
+        [$ok, $models, $code] = $this->probe($p, $p->api_key);
 
         $p->forceFill([
             'status' => $ok ? ModelProvider::STATUS_OK : ModelProvider::STATUS_ERROR,
@@ -166,7 +166,12 @@ class Index extends Component
         ])->save();
 
         if ($ok) {
-            session()->flash('success', __('providers.check_ok'));
+            // Mismo descubrimiento que save() (D4): el sondeo da la lista del
+            // endpoint, y el merge no es destructivo (no toca los existentes).
+            $created = $this->discoverModels($p, $models ?? []);
+            session()->flash('success', $created > 0
+                ? __('providers.check_ok_discovered', ['count' => $created])
+                : __('providers.check_ok'));
         } else {
             session()->flash('error', $code
                 ? __('providers.check_fail').' ('.$code.')'
