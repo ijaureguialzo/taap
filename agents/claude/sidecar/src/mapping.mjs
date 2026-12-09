@@ -7,6 +7,7 @@
 //
 // Messages crudos del SDK fijado (spike 1.1):
 //   system/init    {session_id, tools, model, permissionMode, ...}
+//   stream_event   {event: {type: 'content_block_delta', index, delta: {type: 'text_delta'|'thinking_delta', ...}}, ...}
 //   assistant      {message: {content: [text|tool_use|thinking ...]}, ...}
 //   user           {message: {content: [tool_result ...]}, tool_result_meta}
 //   result         {session_id, is_error, subtype, result, num_turns, ...}
@@ -15,7 +16,8 @@ import { PROTOCOL_VERSION, encodeEvent } from './protocol.mjs';
 
 /**
  * @typedef {{runId: string, sessionId: string|null, emit: (line: string) => void,
- *            now: () => Date, thinking: string, toolNames: Map<string, string>}} Ctx
+ *            now: () => Date, thinking: string, toolNames: Map<string, string>,
+ *            partialTextBlocks: Set<number>, partialThinkingBlocks: Set<number>}} Ctx
  */
 
 /**
@@ -34,6 +36,14 @@ export function mapSdkMessage(msg, ctx) {
   if (typeof ctx.thinking !== 'string') {
     ctx.thinking = '';
   }
+  // Sets de bloques ya emitidos como parciales (stream_event): el mensaje
+  // completo no los re-emite (2.3).
+  if (!(ctx.partialTextBlocks instanceof Set)) {
+    ctx.partialTextBlocks = new Set();
+  }
+  if (!(ctx.partialThinkingBlocks instanceof Set)) {
+    ctx.partialThinkingBlocks = new Set();
+  }
 
   if (!msg || typeof msg !== 'object') {
     return lines;
@@ -46,12 +56,17 @@ export function mapSdkMessage(msg, ctx) {
       if (!Array.isArray(content)) {
         return lines;
       }
-      for (const block of content) {
+      for (const [blockIndex, block] of content.entries()) {
         if (!block || typeof block !== 'object') {
           continue;
         }
+        // Bloques ya emitidos como deltas parciales (stream_event): no se
+        // re-emiten aqui — el cliente ya los vio en vivo (2.3). El mensaje
+        // completo se usa solo para correlacionar tool_use/tool_result.
         if (block.type === 'text' && typeof block.text === 'string' && block.text !== '') {
-          push('message.delta', { run_id: runId, content: block.text });
+          if (!ctx.partialTextBlocks.has(blockIndex)) {
+            push('message.delta', { run_id: runId, content: block.text });
+          }
         } else if (block.type === 'tool_use') {
           push('tool.start', {
             run_id: runId,
@@ -61,9 +76,44 @@ export function mapSdkMessage(msg, ctx) {
         } else if (block.type === 'thinking' && typeof block.thinking === 'string' && block.thinking !== '') {
           // Razonamiento del SDK (extended thinking): se emite como flujo
           // SEPARADO del texto (antes se descartaba: «no va a la UI») y se
-          // acumula para el `message.final` del result.
-          push('thinking.delta', { run_id: runId, content: block.thinking });
-          ctx.thinking += block.thinking;
+          // acumula para el `message.final` del result. Si ya se emitió por
+          // stream_event (2.2), el acumulado del ctx ya lo contiene: no se
+          // duplica.
+          if (!ctx.partialThinkingBlocks.has(blockIndex)) {
+            push('thinking.delta', { run_id: runId, content: block.thinking });
+            ctx.thinking += block.thinking;
+          }
+        }
+      }
+      return lines;
+    }
+
+    // ---- deltas parciales (stream_event) ────────────────────────────
+    // El SDK emite stream_event (content_block_delta) al streamtear: cada
+    // delta de texto/razonamiento se emite como delta TAAP al nivel que ya
+    // tienen Hermes, Pi, Codex y OpenCode (design D3).
+    case 'stream_event': {
+      const ev = msg.event;
+      if (!ev || typeof ev !== 'object' || ev.type !== 'content_block_delta') {
+        return lines;
+      }
+      const delta = ev.delta;
+      if (!delta || typeof delta !== 'object') {
+        return lines;
+      }
+      const blockIndex = typeof ev.index === 'number' ? ev.index : null;
+      if (delta.type === 'text_delta' && typeof delta.text === 'string' && delta.text !== '') {
+        push('message.delta', { run_id: runId, content: delta.text });
+        if (blockIndex !== null) {
+          ctx.partialTextBlocks.add(blockIndex);
+        }
+      } else if (delta.type === 'thinking_delta' && typeof delta.thinking === 'string' && delta.thinking !== '') {
+        push('thinking.delta', { run_id: runId, content: delta.thinking });
+        // Acumula el razonamiento en el ctx (el result lo emite como
+        // `thinking` del message.final, igual que el mensaje completo).
+        ctx.thinking += delta.thinking;
+        if (blockIndex !== null) {
+          ctx.partialThinkingBlocks.add(blockIndex);
         }
       }
       return lines;

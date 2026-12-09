@@ -48,6 +48,19 @@ export const resultMsg = (result, { isError = false, sessionId = null, subtype =
 });
 
 /**
+ * Empaqueta un message `stream_event` (SDKPartialAssistantMessage) con un
+ * delta de contenido (content_block_delta).
+ * @param {number} index índice del bloque en el mensaje completo
+ * @param {object} delta delta del content_block_delta (text_delta/thinking_delta/...)
+ */
+export const streamEvent = (index, delta) => ({
+  type: 'stream_event',
+  event: { type: 'content_block_delta', index, delta },
+  parent_tool_use_id: null,
+  session_id: null,
+});
+
+/**
  * Arranca un sidecar en memoria con un stdin virtual y captura sus lineas.
  *
  * @param {object} [deps]

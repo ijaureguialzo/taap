@@ -44,6 +44,10 @@ export async function runTurn(deps, message) {
     // Razonamiento acumulado del turno (mapping.mjs lo llena; el result
     // lo emite en el message.final como `thinking`, design D1).
     thinking: '',
+    // Bloques de contenido ya emitidos como deltas parciales (stream_event):
+    // en el mensaje completo (assistant) no se vuelven a emitir (2.3).
+    partialTextBlocks: new Set(),
+    partialThinkingBlocks: new Set(),
   };
 
   push('run.start', { run_id: runId });
@@ -90,6 +94,10 @@ export async function runTurn(deps, message) {
     // interna del CLI consideraría seguros.
     settings: { permissions: { ask: perms.ask, allow: perms.allow } },
     permissionPrompts: 'host',
+    // Streaming de tokens (design D3): el SDK emite stream_event por cada
+    // content_block_delta (text_delta/thinking_delta) además del mensaje
+    // completo, para que el chat vea el progreso en vez de el mensaje final.
+    includePartialMessages: true,
     // Sesión (design D2): reanudar si existe.
     ...(session.session_id ? { resume: session.session_id } : {}),
     canUseTool,

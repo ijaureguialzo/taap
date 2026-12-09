@@ -30,18 +30,18 @@ no tiene contenido que mostrar).
 
 ## 2. Sidecar de Claude: streaming real de tokens
 
-- [ ] 2.1 Activar `includePartialMessages: true` en las opciones de `query()` de
+- [x] 2.1 Activar `includePartialMessages: true` en las opciones de `query()` de
   `agents/claude/sidecar/src/turn.mjs`, para que el SDK emita los `stream_event`
   (mensajes parciales) además del mensaje completo.
-- [ ] 2.2 En `agents/claude/sidecar/src/mapping.mjs`, mapear los `stream_event`
+- [x] 2.2 En `agents/claude/sidecar/src/mapping.mjs`, mapear los `stream_event`
   (`content_block_delta` con `delta.type === 'text_delta'` → `message.delta`;
   `delta.type === 'thinking_delta'` → `thinking.delta`) a eventos TAAP, acumulando el
   razonamiento en el `ctx` del turno como ya hace con el mensaje completo.
-- [ ] 2.3 Evitar la doble emisión: marcar en el `ctx` los bloques ya emitidos como
+- [x] 2.3 Evitar la doble emisión: marcar en el `ctx` los bloques ya emitidos como
   parciales y, al recibir el mensaje completo (`assistant`), **no** volver a emitir
   `message.delta`/`thinking.delta` (usarlo solo para correlacionar
   `tool_use`/`tool_result`, como ya hace).
-- [ ] 2.4 Ejecutar la suite del sidecar (`cd agents/claude/sidecar && node --test
+- [x] 2.4 Ejecutar la suite del sidecar (`cd agents/claude/sidecar && node --test
   test/`) y confirmar que cubre: (a) el mapeo de `stream_event` a
   `message.delta`/`thinking.delta`; (b) que el mensaje completo no reproduce los
   deltas ya emitidos.

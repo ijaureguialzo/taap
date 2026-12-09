@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { assistantMsg, bootSidecar, cmd, resultMsg, userMsg, waitFor } from './helpers.mjs';
+import { assistantMsg, bootSidecar, cmd, resultMsg, streamEvent, userMsg, waitFor } from './helpers.mjs';
 
 function parsed(side) {
   return side.lines.map((l) => {
@@ -379,4 +379,115 @@ test('max_retries: se traduce a CLAUDE_CODE_MAX_RETRIES del env del CLI', async 
       process.env.CLAUDE_CODE_MAX_RETRIES = saved;
     }
   }
+});
+
+test('includePartialMessages: el SDK se invoca con streaming de tokens', async (t) => {
+  const s = scratch('taap-sidecar-cfg-');
+  let captured = null;
+  const query = function ({ options }) {
+    captured = options;
+    return {
+      async *[Symbol.asyncIterator]() {
+        yield resultMsg('Ok.', { sessionId: 'S-1' });
+      },
+    };
+  };
+
+  const side = bootSidecar({ query, configPath: s.cfg, stateFile: s.state });
+  side.sendLine(cmd({ id: 'c1', type: 'prompt', message: 'hola' }));
+  await waitFor(side, (e) => e.type === 'run.end');
+
+  assert.equal(captured.includePartialMessages, true, 'includePartialMessages activo (2.1)');
+});
+
+test('stream_event: text_delta/thinking_delta mapean a deltas TAAP y se acumulan', async (t) => {
+  const s = scratch('taap-sidecar-cfg-');
+  const query = function () {
+    return {
+      async *[Symbol.asyncIterator]() {
+        yield { type: 'system', subtype: 'init', session_id: 'S-1', tools: [] };
+        yield streamEvent(0, { type: 'thinking_delta', thinking: 'Razono ' });
+        yield streamEvent(0, { type: 'thinking_delta', thinking: 'y respondo.' });
+        yield streamEvent(1, { type: 'text_delta', text: 'Hola ' });
+        yield streamEvent(1, { type: 'text_delta', text: 'mundo' });
+        // El mensaje completo termina el bloque: ya NO se re-emite (2.3).
+        yield assistantMsg([
+          { type: 'thinking', thinking: 'Razono y respondo.' },
+          { type: 'text', text: 'Hola mundo' },
+        ]);
+        yield resultMsg('Hola mundo', { sessionId: 'S-1' });
+      },
+    };
+  };
+
+  const side = bootSidecar({ query, configPath: s.cfg, stateFile: s.state });
+  side.sendLine(cmd({ id: 'c1', type: 'prompt', message: 'hola' }));
+  await waitFor(side, (e) => e.type === 'run.end');
+
+  // (a) Cada frame se emite como delta TAAP, en orden.
+  const td = ofType(side, 'thinking.delta');
+  assert.deepEqual(td.map((e) => e.payload.content), ['Razono ', 'y respondo.']);
+  const md = ofType(side, 'message.delta');
+  assert.deepEqual(md.map((e) => e.payload.content), ['Hola ', 'mundo'], 'el mensaje completo NO re-emite los deltas parciales');
+
+  // El razonamiento del final sale del acumulado del ctx, no del mensaje completo.
+  const fin = ofType(side, 'message.final')[0];
+  assert.equal(fin.payload.thinking, 'Razono y respondo.');
+  assert.equal(fin.payload.content, 'Hola mundo');
+});
+
+test('stream_event: bloques no parciales se emiten desde el mensaje completo', async (t) => {
+  const s = scratch('taap-sidecar-cfg-');
+  const query = function () {
+    return {
+      async *[Symbol.asyncIterator]() {
+        yield { type: 'system', subtype: 'init', session_id: 'S-1', tools: [] };
+        // Solo el bloque de razonamiento (index 0) llega por deltas parciales.
+        yield streamEvent(0, { type: 'thinking_delta', thinking: 'Pienso.' });
+        yield assistantMsg([
+          { type: 'thinking', thinking: 'Pienso.' },
+          { type: 'text', text: 'Respuesta' },
+        ]);
+        yield resultMsg('Respuesta', { sessionId: 'S-1' });
+      },
+    };
+  };
+
+  const side = bootSidecar({ query, configPath: s.cfg, stateFile: s.state });
+  side.sendLine(cmd({ id: 'c1', type: 'prompt', message: 'hola' }));
+  await waitFor(side, (e) => e.type === 'run.end');
+
+  // El bloque 0 (razonamiento) NO se re-emite desde el mensaje completo.
+  const td = ofType(side, 'thinking.delta');
+  assert.equal(td.length, 1, 'razonamiento emitido una sola vez');
+  assert.equal(td[0].payload.content, 'Pienso.');
+
+  // El bloque 1 (texto) NO fue emitido por stream_event: se emite desde el
+  // mensaje completo, igual que antes.
+  const md = ofType(side, 'message.delta');
+  assert.equal(md.length, 1);
+  assert.equal(md[0].payload.content, 'Respuesta');
+
+  const fin = ofType(side, 'message.final')[0];
+  assert.equal(fin.payload.thinking, 'Pienso.', 'el reasoning del final viene del acumulado de deltas');
+});
+
+test('includePartialMessages: sin stream_event, el mensaje completo emite como antes', async (t) => {
+  const s = scratch('taap-sidecar-cfg-');
+  const query = function () {
+    return {
+      async *[Symbol.asyncIterator]() {
+        yield assistantMsg([{ type: 'text', text: 'Ok.' }]);
+        yield resultMsg('Ok.', { sessionId: 'S-1' });
+      },
+    };
+  };
+
+  const side = bootSidecar({ query, configPath: s.cfg, stateFile: s.state });
+  side.sendLine(cmd({ id: 'c1', type: 'prompt', message: 'hola' }));
+  await waitFor(side, (e) => e.type === 'run.end');
+
+  const md = ofType(side, 'message.delta');
+  assert.equal(md.length, 1);
+  assert.equal(md[0].payload.content, 'Ok.');
 });
