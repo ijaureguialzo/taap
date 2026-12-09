@@ -2,28 +2,159 @@
 
 namespace App\Agents;
 
-use App\Broadcasts\AgentEventBroadcast;
 use App\Enums\AgentStatus;
 use App\Jobs\SendAgentFailureNotification;
 use App\Models\Agent;
 use App\Models\AgentEventRow;
 use App\Models\ChatMessage;
 use App\Support\Settings;
-use Illuminate\Broadcasting\BroadcastEvent;
-use Illuminate\Support\Facades\Bus;
+use Illuminate\Contracts\Broadcasting\Factory as BroadcastFactory;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Unico punto de entrada de los eventos normalizados (design.md D2).
  *
  * - Persiste la cronologia (agent_events)
- * - Difunde a la Web/iOS por el canal Reverb `agent.{id}`
+ * - Difunde a la Web/iOS por el canal Reverb `agent.{id}` (publicacion
+ *   directa desde el proceso emisor, sin salto de worker: realtime-chat-
+ *   streaming D1)
+ * - Coalesce los deltas (message/thinking) en una ventana fija (~150 ms)
  * - Efectos de estado: run/agent_start -> working; settled -> idle;
  *   message.final -> ChatMessage; status.change -> agents.status
  */
 class EventSink
 {
+    /**
+     * Cadencia de coalescencia de deltas (constante de código, design D2):
+     * los deltas se acumulan y se publican como un único evento por ventana,
+     * de modo que la tasa de eventos esté limitada por la cadencia y no por
+     * la tasa de tokens del modelo.
+     */
+    protected const DELTA_WINDOW_MS = 150;
+
+    /**
+     * Buffer de deltas por agente (design D2): el texto/razonamiento se
+     * acumula en el orden emitido y se publica como un único evento por
+     * ventana de coalescencia (~150 ms). Un evento no-delta fuerza un flush
+     * inmediato del buffer antes de publicarse.
+     *
+     * @var array<int, array{run_id: ?string, content: string, thinking: string, window_start: float}>
+     */
+    protected array $deltaBuffers = [];
+
     public function dispatch(Agent $agent, AgentEvent $event): void
+    {
+        if ($this->isDelta($event->type)) {
+            $this->handleDelta($agent, $event);
+
+            return;
+        }
+
+        // Un evento no-delta fuerza el flush inmediato del buffer antes de
+        // publicarse: el cliente nunca ve un message.final antes que los
+        // deltas que lo componen (design D2).
+        $this->flushDeltaBuffer($agent, force: true);
+
+        $this->dispatchNonDelta($agent, $event);
+    }
+
+    protected function isDelta(string $type): bool
+    {
+        return $type === 'message.delta' || $type === 'thinking.delta';
+    }
+
+    /**
+     * Los deltas se acumulan en el buffer por agente y se publican como un
+     * único evento por ventana de coalescencia (design D2). El efecto de
+     * estado (working) se aplica como antes.
+     */
+    protected function handleDelta(Agent $agent, AgentEvent $event): void
+    {
+        $id = $agent->id;
+        $this->deltaBuffers[$id] ??= [
+            'run_id' => null,
+            'content' => '',
+            'thinking' => '',
+            'window_start' => microtime(true) * 1000,
+        ];
+
+        // Publicar ANTES de acumular: si la ventana anterior venció, el
+        // buffer acumulado se publica como un único evento por tipo (el
+        // siguiente delta abre una ventana nueva).
+        $this->flushDeltaBuffer($agent, force: false);
+
+        $buffer = $this->deltaBuffers[$id];
+        $runId = $event->payload['run_id'] ?? null;
+        if ($runId !== null) {
+            $buffer['run_id'] = (string) $runId;
+        }
+
+        $content = (string) ($event->payload['content'] ?? '');
+        if ($event->type === 'message.delta') {
+            $buffer['content'] .= $content;
+        } else {
+            $buffer['thinking'] .= $content;
+        }
+        $this->deltaBuffers[$id] = $buffer;
+
+        // El efecto de estado se aplica como antes: el agente pasa a
+        // «trabajando» (applySideEffects gestiona message/thinking.delta).
+        $this->applySideEffects($agent, new AgentEventRow([
+            'agent_id' => $agent->id,
+            'type' => $event->type,
+            'payload' => $event->payload,
+            'occurred_at' => $event->at,
+        ]));
+    }
+
+    /**
+     * Publica los deltas acumulados (un evento por tipo, en el orden
+     * emitido). Si `$force` es false, solo publica cuando ha vencido la
+     * ventana de coalescencia (~150 ms) desde el arranque de la ventana
+     * (o desde el flush anterior).
+     */
+    protected function flushDeltaBuffer(Agent $agent, bool $force): void
+    {
+        $id = $agent->id;
+        $buffer = $this->deltaBuffers[$id] ?? null;
+        if ($buffer === null) {
+            return;
+        }
+
+        $now = microtime(true) * 1000;
+        if (! $force && ($now - $buffer['window_start']) < self::DELTA_WINDOW_MS) {
+            return; // la ventana aún no vence: se sigue acumulando
+        }
+
+        if ($buffer['content'] === '' && $buffer['thinking'] === '') {
+            return; // nada acumulado que publicar
+        }
+
+        if ($buffer['content'] !== '') {
+            $this->publish($agent, 'message.delta', ['run_id' => $buffer['run_id'], 'content' => $buffer['content']]);
+        }
+        if ($buffer['thinking'] !== '') {
+            $this->publish($agent, 'thinking.delta', ['run_id' => $buffer['run_id'], 'content' => $buffer['thinking']]);
+        }
+
+        $this->deltaBuffers[$id] = [
+            'run_id' => $buffer['run_id'],
+            'content' => '',
+            'thinking' => '',
+            'window_start' => $now,
+        ];
+    }
+
+    /**
+     * Ruta de un evento no-delta: persiste la fila, aplica los efectos de
+     * estado y difunde. Un message.final REEMITIDO (pi lo reemite del
+     * historial al re-adjuntar) NO se difunde: el cliente ya lo procesó y un
+     * segundo message.final cerraria de nuevo el esqueleto / la tarjeta de
+     * aprobacion. Se comprueba ANTES de applySideEffects: una vez persistido,
+     * el final propio ya seria el "ultimo" y la comprobación siempre daría
+     * duplicado.
+     */
+    protected function dispatchNonDelta(Agent $agent, AgentEvent $event): void
     {
         $row = new AgentEventRow([
             'agent_id' => $agent->id,
@@ -31,35 +162,44 @@ class EventSink
             'payload' => $event->payload,
             'occurred_at' => $event->at,
         ]);
+        $row->save();
 
-        // Spec (agent-chat): los deltas no se persisten, solo el final
-        // (el razonamiento viaja en `meta.thinking` del final, design D1).
-        if ($event->type !== 'message.delta' && $event->type !== 'thinking.delta') {
-            $row->save();
-        }
-
-        // Excepcion: un message.final REEMITIDO (pi lo reemite del
-        // historial al re-adjuntar) NO se difunde: el cliente ya lo
-        // procesó y un segundo message.final cerraria de nuevo el
-        // esqueleto / la tarjeta de aprobacion. Se comprueba ANTES de
-        // applySideEffects: una vez persistido, el final propio ya seria
-        // el "ultimo" y la comprobacion siempre daría duplicado.
         $finalDuplicate = $event->type === 'message.final'
             && $this->finalIsDuplicate($agent, $event->payload);
 
         $this->applySideEffects($agent, $row);
 
-        // En cola: el broadcast no debe bloquear el bucle del bridge.
-        // Los deltas SÍ se difunden por el canal (interactive-agent-chat D1/
-        // D2): la web los aplica localmente sin round-trip por token; los
-        // suscriptores por canal son pocos (dueño/admin).
         if (! $finalDuplicate) {
-            Bus::dispatch(new BroadcastEvent(new AgentEventBroadcast(
-                $agent->id,
-                $event->type,
-                $event->payload,
-                $event->at->format('c'),
-            )));
+            $this->publish($agent, $event->type, $event->payload, $event->at->format('c'));
+        }
+    }
+
+    /**
+     * Publicación directa al servidor de eventos (Reverb) desde el proceso
+     * emisor (design D1): sin salto de worker. El timeout de la llamada vive
+     * en el cliente HTTP del broadcaster (config/broadcasting.php);
+     * try/catch: si Reverb está caído, se registra el fallo y el turno
+     * continúa (el cliente tiene el respaldo de sondeo, design D4).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function publish(Agent $agent, string $type, array $payload, ?string $at = null): void
+    {
+        try {
+            app(BroadcastFactory::class)
+                ->connection()
+                ->broadcast(
+                    ['agent.'.$agent->id],
+                    'agent-event',
+                    [
+                        'agent_id' => $agent->id,
+                        'type' => $type,
+                        'payload' => $payload,
+                        'at' => $at ?? now()->toIso8601String(),
+                    ],
+                );
+        } catch (\Throwable $e) {
+            Log::warning('EventSink: fallo al publicar el evento '.$type.' (agent '.$agent->id.'): '.$e->getMessage());
         }
     }
 

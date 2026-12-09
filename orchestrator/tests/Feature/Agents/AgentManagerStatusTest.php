@@ -5,37 +5,29 @@ namespace Tests\Feature\Agents;
 use App\Agents\AgentManager;
 use App\Agents\ConfigRenderer;
 use App\Agents\EgressSync;
-use App\Broadcasts\AgentEventBroadcast;
 use App\Enums\AgentStatus;
 use App\Models\Agent;
 use App\Models\AgentEventRow;
 use App\Models\User;
 use App\Support\DockerClient;
-use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Testing\Fakes\QueueFake;
 use Tests\TestCase;
 
 /**
- * AgentManager (interactive-agent-chat 1.3, spec agent-lifecycle):
- * `start()` y `provision()` emiten la transición `status.change(starting)`
- * por el canal (paridad con `stop()`): los clientes ven la evolución
- * starting -> idle sin recargar. Una sola emisión (EventSink::setStatus
- * no la duplica: el estado ya es el que el evento declara).
+ * AgentManager (realtime-chat-streaming, design D1): `start()` y `provision()`
+ * emiten la transición `status.change(starting)` por el canal (paridad con
+ * `stop()`): los clientes ven la evolución starting -> idle sin recargar. La
+ * publicacion es directa al servidor de eventos desde el proceso emisor (sin
+ * salto de worker). Una sola emisión (EventSink::setStatus no la duplica: el
+ * estado ya es el que el evento declara).
  */
 class AgentManagerStatusTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** @var QueueFake */
-    protected $queueFake;
-
     protected function setUp(): void
     {
         parent::setUp();
-
-        $this->queueFake = Queue::fake();
 
         $docker = $this->createMock(DockerClient::class);
         $this->app->instance(DockerClient::class, $docker);
@@ -53,15 +45,6 @@ class AgentManagerStatusTest extends TestCase
             'container_name' => 'taap-agent-test-1',
             'container_id' => 'cid-existing',
         ]);
-    }
-
-    /** @return list<AgentEventBroadcast> */
-    protected function broadcasts(): array
-    {
-        return array_map(
-            fn (BroadcastEvent $job) => $job->event,
-            $this->queueFake->pushed(BroadcastEvent::class)->all()
-        );
     }
 
     public function test_start_emits_status_change_starting_row_and_broadcast(): void
@@ -86,12 +69,12 @@ class AgentManagerStatusTest extends TestCase
         $this->assertCount(1, $rows, 'una sola emisión (sin duplicar la de setStatus)');
         $this->assertSame('starting', $rows[0]->payload['status']);
 
-        // Broadcast al canal público.
+        // Publicación directa al canal público.
         $broadcast = collect($this->broadcasts())
-            ->first(fn (AgentEventBroadcast $b) => $b->type === 'status.change');
+            ->first(fn (array $b) => ($b['payload']['type'] ?? '') === 'status.change');
         $this->assertNotNull($broadcast);
-        $this->assertSame('starting', $broadcast->payload['status']);
-        $this->assertSame('agent.'.$agent->id, $broadcast->broadcastOn()[0]->name);
+        $this->assertSame('starting', $broadcast['payload']['payload']['status']);
+        $this->assertContains('agent.'.$agent->id, $broadcast['channels']);
     }
 
     public function test_start_on_agent_already_starting_does_not_double_emit(): void
@@ -146,7 +129,7 @@ class AgentManagerStatusTest extends TestCase
 
         $this->assertTrue(
             collect($this->broadcasts())->contains(
-                fn (AgentEventBroadcast $b) => $b->type === 'status.change' && $b->payload['status'] === 'starting'
+                fn (array $b) => ($b['payload']['type'] ?? '') === 'status.change' && ($b['payload']['payload']['status'] ?? '') === 'starting'
             ),
             'provision difunde starting al canal'
         );
