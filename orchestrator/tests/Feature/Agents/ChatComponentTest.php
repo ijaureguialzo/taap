@@ -20,8 +20,9 @@ use Tests\TestCase;
  * actividad por run, streaming por ESQUELETO (run.start -> 'live';
  * message.final -> null), estado en vivo (status.change) y aprobacion.
  *
- * `Queue::fake()` en todo: el EventSink difunde los eventos a Reverb de
- * forma encolada; sin el fake los tests abririan sockets reales.
+ * `Queue::fake()` en todo: el EventSink ya no difunde por cola (publica
+ * directa al servidor de eventos, registrado como broadcaster falso en el
+ * TestCase); el fake solo cubre los jobs de bridge del envio.
  */
 class ChatComponentTest extends TestCase
 {
@@ -226,5 +227,79 @@ class ChatComponentTest extends TestCase
         $component->agent = $agent;
 
         $this->assertSame(AgentStatus::Error, $component->effectiveStatus());
+    }
+
+    public function test_polling_refresh_renews_the_view_incl_reasoning_collapable(): void
+    {
+        // 3.1/3.2 (realtime-chat-streaming D4): turno ACTIVO (burbuja en
+        // streaming) SIN eventos del canal. El temporizador del cliente fuerza
+        // la renovacion de la vista via $refresh (el mismo match magic action
+        // que usa el cliente); el componente relee la BD en cada render().
+        $agent = $this->makeAgent(AgentStatus::Working);
+
+        $test = Livewire::test(Chat::class, ['agent' => $agent]);
+
+        // Simula el turno: run.start abre el esqueleto (streaming 'live').
+        $test->call('agentEvent', [
+            'agent_id' => $agent->id,
+            'type' => 'run.start',
+            'payload' => ['run_id' => 'r-1'],
+        ]);
+        $this->assertSame('live', $test->streaming);
+
+        // El final persiste en la BD (lo haría el sink al cerrar el turno).
+        ChatMessage::factory()->create([
+            'agent_id' => $agent->id,
+            'author' => 'agent',
+            'content' => 'Respuesta final del turno.',
+            'meta' => ['run_id' => 'r-1', 'thinking' => 'Razonamiento del turno completo.'],
+        ]);
+
+        // El respaldo de sondeo renueva la vista (como hace el temporizador).
+        $test->refresh();
+
+        $html = $test->html();
+        $this->assertStringContainsString('Respuesta final del turno.', $html);
+        $this->assertStringContainsString('msg-reasoning', $html, 'falta el colapsable de razonamiento');
+        $this->assertStringContainsString('Razonamiento del turno completo.', $html);
+    }
+
+    public function test_channel_final_after_polling_does_not_duplicate(): void
+    {
+        // 3.2: el canal vuelve a entregar tras el sondeo: el message.final
+        // cierra la burbuja y sustituye el historial, sin duplicar mensajes.
+        $agent = $this->makeAgent(AgentStatus::Working);
+
+        $test = Livewire::test(Chat::class, ['agent' => $agent]);
+        $test->call('agentEvent', [
+            'agent_id' => $agent->id,
+            'type' => 'run.start',
+            'payload' => ['run_id' => 'r-2'],
+        ]);
+        $this->assertSame('live', $test->streaming);
+
+        ChatMessage::factory()->create([
+            'agent_id' => $agent->id,
+            'author' => 'agent',
+            'content' => 'Respuesta final única.',
+            'meta' => ['run_id' => 'r-2', 'thinking' => 'Pensé esta respuesta.'],
+        ]);
+
+        // Primero el sondeo renueva la vista...
+        $test->refresh();
+        $this->assertSame(1, substr_count($test->html(), 'Respuesta final única.'));
+
+        // ...y cuando el canal entrega el final, el esqueleto cierra y el
+        // historial sustituye la vista: el mensaje aparece una sola vez.
+        $test->call('agentEvent', [
+            'agent_id' => $agent->id,
+            'type' => 'message.final',
+            'payload' => ['run_id' => 'r-2', 'content' => 'Respuesta final única.', 'thinking' => 'Pensé esta respuesta.'],
+        ]);
+        $this->assertNull($test->streaming);
+        $html = $test->html();
+        $this->assertSame(1, substr_count($html, 'Respuesta final única.'), 'el mensaje no debe duplicarse');
+        $this->assertStringContainsString('msg-reasoning', $html);
+        $this->assertStringContainsString('Pensé esta respuesta.', $html);
     }
 }

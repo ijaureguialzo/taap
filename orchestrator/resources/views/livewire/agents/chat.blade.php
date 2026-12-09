@@ -388,6 +388,56 @@
                 // Se marca ANTES del trabajo: si algo lanza, el retry sigue.
                 window[FLAG] = true;
 
+                // ── 3.1/3.2 respaldo de sondeo (realtime-chat-streaming D4) ──
+                // Mientras hay un turno activo (burbuja en streaming o agente
+                // trabajando) Y el canal de eventos no está entregando (sin
+                // evento recibido en ~3 s), se fuerza la renovación de la vista
+                // por sondeo (~2 s de cadencia, constante de código). Sin endpoint
+                // nuevo: el componente ya reconstruye historial + actividad +
+                // razonamiento (meta.thinking del mensaje final, en su
+                // colapsable) desde la BD en cada render().
+                const POLL_INTERVAL_MS = 2000;   // constante de código (D4)
+                const CHANNEL_DEAD_MS = 3000;    // sin evento recibido en ~3 s
+                let lastChannelEventAt = Date.now();
+                let polling = false;
+                let pollingTimer = null;
+                const stopPolling = () => {
+                    if (pollingTimer !== null) {
+                        clearInterval(pollingTimer);
+                        pollingTimer = null;
+                    }
+                };
+                const startPolling = () => {
+                    stopPolling();
+                    pollingTimer = setInterval(() => {
+                        const rootEl = currentRoot();
+                        if (!rootEl || !rootEl.isConnected) { stopPolling(); return; }
+                        // El canal entrega: no se sondea (vuelve al streaming).
+                        if (Date.now() - lastChannelEventAt < CHANNEL_DEAD_MS) return;
+                        const wire = currentWire();
+                        if (!wire) return;
+                        // Turno activo: burbuja en streaming o agente trabajando.
+                        const streaming = wire.streaming === 'live';
+                        const working = wire.liveStatus === 'starting' || wire.liveStatus === 'working';
+                        const skeleton = !!rootEl.querySelector('.stream-content');
+                        if (!streaming && !working && !skeleton) return;
+                        if (polling) return; // una renovación en vuelo
+                        polling = true;
+                        try {
+                            const action = wire.$refresh();
+                            if (action && action.promise) {
+                                action.promise
+                                    .catch(() => console.warn('taap: poll refresh'))
+                                    .finally(() => { polling = false; });
+                            } else {
+                                polling = false;
+                            }
+                        } catch (e) {
+                            polling = false;
+                        }
+                    }, POLL_INTERVAL_MS);
+                };
+
                 try {
                     // 1) Canal en vivo `agent.{id}` (público, 4.1): el helper
                     //    compartido (app.js) da la re-suscripción robusta
@@ -395,6 +445,9 @@
                     //    (3.1); el resto van al componente.
                     if (window.TaapAgents) {
                         window.TaapAgents.subscribeAgent(agentId, (payload) => {
+                            // 3.2: canal vivo — el sondeo deja de actuar y el
+                            // cliente vuelve al streaming por canal.
+                            lastChannelEventAt = Date.now();
                             const type = payload.type;
                             const data = payload.payload || {};
                             if (type === 'message.delta' || type === 'thinking.delta') {
@@ -576,6 +629,7 @@
                     refreshSend();
                     formatTimes();
                     pinned = isNearBottom();
+                    startPolling();
                 } catch (e) {
                     window[FLAG] = false; // permitir retry
                     console.warn('taap: chat setup', e);

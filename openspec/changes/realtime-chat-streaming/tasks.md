@@ -48,13 +48,13 @@ no tiene contenido que mostrar).
 
 ## 3. Cliente web: respaldo de sondeo sin canal
 
-- [ ] 3.1 Añadir al componente del chat un temporizador en el cliente que, mientras
+- [x] 3.1 Añadir al componente del chat un temporizador en el cliente que, mientras
   haya un turno activo (burbuja en streaming o agente trabajando) **y** el canal de
   eventos no esté entregando (sin evento recibido en ~3 s), fuerce la renovación de la
   vista por sondeo (~2 s de cadencia, constante de código), sin endpoint nuevo: el
   componente ya reconstruye historial + actividad + razonamiento (`meta.thinking` del
   mensaje final, en su colapsable) desde la BD en cada `render()`.
-- [ ] 3.2 Cuando el canal vuelve a entregar, el cliente deja de sondar y vuelve al
+- [x] 3.2 Cuando el canal vuelve a entregar, el cliente deja de sondar y vuelve al
   streaming por canal, sin duplicar mensajes (el `message.final` del canal cierra la
   burbuja y sustituye el historial). Verificación: test de componente que simule un
   turno activo sin eventos del canal y confirme que la vista se renueva, incluyendo el
