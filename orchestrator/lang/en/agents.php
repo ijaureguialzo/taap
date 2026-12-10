@@ -78,4 +78,11 @@ return [
     'advanced_title' => 'Advanced configuration',
     'advanced_link' => 'Advanced configuration →',
     'fs_readonly_hint' => 'Read-only (edit in Advanced configuration)',
+    // Table controls (container + selection + bulk)
+    'select_all' => 'Select all',
+    'selected_count' => ':count selected',
+    'start_selected' => 'Start selected',
+    'stop_selected' => 'Stop selected',
+    'restart_selected' => 'Restart selected',
+    'bulk_result' => ':started applied, :skipped skipped by quota',
 ];

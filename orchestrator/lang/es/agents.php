@@ -78,4 +78,11 @@ return [
     'advanced_title' => 'Configuración avanzada',
     'advanced_link' => 'Configuración avanzada →',
     'fs_readonly_hint' => 'Solo lectura (edita en la configuración avanzada)',
+    // Controles de la tabla (contenedor + selección + masivos)
+    'select_all' => 'Seleccionar todos',
+    'selected_count' => ':count seleccionados',
+    'start_selected' => 'Iniciar seleccionados',
+    'stop_selected' => 'Parar seleccionados',
+    'restart_selected' => 'Reiniciar seleccionados',
+    'bulk_result' => ':started aplicados, :skipped omitidos por cuota',
 ];
