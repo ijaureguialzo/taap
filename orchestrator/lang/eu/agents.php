@@ -75,4 +75,7 @@ return [
     'logs_unavailable' => 'Ezin izan ziren logak irakurri (Docker amildu al da?).',
     'logs_copy' => 'Kopiatu',
     'logs_copied' => 'Kopiatua',
+    'advanced_title' => 'Ezaugarria konfigurazioa',
+    'advanced_link' => 'Ezaugarria konfigurazioa →',
+    'fs_readonly_hint' => 'Irakurketa soilik (editatu ezaugarria konfigurazioan)',
 ];

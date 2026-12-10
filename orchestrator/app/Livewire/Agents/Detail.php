@@ -12,13 +12,8 @@ use App\Models\Agent;
 use App\Models\Model;
 use App\Models\User;
 use App\Services\AgentLogs;
-use App\Services\AuditLogger;
-use App\Services\FileSystemException;
-use App\Services\FilesystemService;
-use App\Support\AllowedSites;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class Detail extends Component
@@ -28,10 +23,6 @@ class Detail extends Component
     public string $system_prompt = '';
 
     public bool $internet_enabled = false;
-
-    public string $allowed_sites_text = '';
-
-    public bool $auto_restart = false;
 
     public ?int $model_id = null;
 
@@ -75,21 +66,6 @@ class Detail extends Component
         }
     }
 
-    /* Carpetas del FS compartido (shared-filesystem 7.1) */
-
-    /** Directorio que muestra el picker (notacion virtual del sujeto). */
-    public string $fsBrowse = '/';
-
-    /** Ruta a añadir (virtual del sujeto: el propietario navega desde su home). */
-    public ?string $newFsPath = null;
-
-    public string $newFsMode = 'read_write';
-
-    /** @var list<array{name: string, type: string, size: int, mtime: string}> */
-    public array $fsEntries = [];
-
-    public ?string $fsError = null;
-
     public function mount(Agent $agent): void
     {
         $user = Auth::user();
@@ -100,11 +76,8 @@ class Detail extends Component
         $this->agent = $agent;
         $this->system_prompt = (string) $agent->system_prompt;
         $this->internet_enabled = $agent->internet_enabled;
-        $this->allowed_sites_text = implode("\n", $agent->allowedSites());
-        $this->auto_restart = $agent->auto_restart;
         $this->model_id = $agent->model_id;
         $this->liveStatus = $agent->status->value;
-        $this->fsRefreshBrowse();
     }
 
     /**
@@ -140,6 +113,10 @@ class Detail extends Component
         $this->liveStatus = $this->agent->status->value;
     }
 
+    /**
+     * Guarda modelo/prompt/Internet del panel simple. Los sitios, el
+     * auto-restart y las carpetas viven en la vista avanzada.
+     */
     public function saveConfig(): void
     {
         $this->validate([
@@ -147,49 +124,20 @@ class Detail extends Component
             'model_id' => ['nullable', 'exists:models,id'],
         ]);
 
-        // Allowlist de sitios por agente (per-agent-egress-allowlist):
-        // normalizada y validada con la misma regla que la API.
-        $sitesResult = AllowedSites::validate($this->allowed_sites_text);
-        if ($sitesResult['errors'] !== []) {
-            $this->addError('allowed_sites_text', implode(' ', $sitesResult['errors']));
-
-            return;
-        }
-        $newSites = $sitesResult['sites'];
-        $oldSites = $this->agent->allowedSites();
-
         // Cambio que afecta a la config renderizada o al spec del contenedor
-        // (modelo, prompt, auto_restart): el agente se aplica vía BridgeApplyConfig.
-        // internet_enabled/allowed_sites/working_dir no reinician (EgressSync).
+        // (modelo, prompt): el agente se aplica vía BridgeApplyConfig sin
+        // perder la sesion. internet_enabled no reinicia (EgressSync).
         $configChanged = $this->agent->system_prompt !== ($this->system_prompt ?: null)
-            || $this->agent->model_id !== ($this->model_id ?? null)
-            || $this->agent->auto_restart !== $this->auto_restart;
+            || $this->agent->model_id !== ($this->model_id ?? null);
 
-        $sitesChanged = $oldSites !== $newSites;
-        $user = Auth::user();
+        $agent = $this->agent;
+        $agent->system_prompt = $this->system_prompt ?: null;
+        if (($this->model_id ?? 0) > 0) {
+            $agent->model_id = $this->model_id;
+        }
+        $agent->internet_enabled = $this->internet_enabled;
+        $agent->save();
 
-        DB::transaction(function () use ($newSites, $oldSites, $sitesChanged, $user) {
-            $agent = $this->agent;
-            $agent->system_prompt = $this->system_prompt ?: null;
-            $agent->auto_restart = $this->auto_restart;
-            if (($this->model_id ?? 0) > 0) {
-                $agent->model_id = $this->model_id;
-            }
-            $agent->allowed_sites = $newSites;
-            $agent->internet_enabled = $this->internet_enabled;
-            $agent->save();
-
-            // Auditoria solo a admins (mismo patron que agent.destroyed)
-            if ($user->isAdmin() && $sitesChanged) {
-                app(AuditLogger::class)->log($user, 'agent.sites.changed', 'agent', (string) $agent->id, [
-                    'previous' => $oldSites,
-                    'new' => $newSites,
-                ]);
-            }
-        });
-
-        // Model/prompt changed: the agent applies it without losing the
-        // session (Pi/Hermes restart + resume; Claude on the next turn).
         if ($configChanged) {
             BridgeApplyConfig::dispatch($this->agent->id);
         }
@@ -200,172 +148,13 @@ class Detail extends Component
         session()->flash('success', __('actions.save'));
     }
 
-    public function delete(): void
-    {
-        $manager = app(AgentManager::class);
-        $current = auth()->user();
-        $isAdmin = $current?->isAdmin() ?? false;
-        $agentName = $this->agent->name;
-        $agentId = $this->agent->id;
-
-        try {
-            $manager->terminate($this->agent);
-            DB::transaction(function () use ($current, $isAdmin, $agentId, $agentName) {
-                $this->agent->delete(); // soft delete (la fila)
-
-                if ($isAdmin) {
-                    app(AuditLogger::class)->log($current, 'agent.destroyed', 'agent', (string) $agentId, ['name' => $agentName]);
-                }
-            });
-        } catch (\Throwable $e) {
-            report($e);
-            session()->flash('error', $e->getMessage());
-
-            return;
-        }
-
-        $this->redirectRoute('agents.index', navigate: true);
-    }
-
-    /* ================= carpetas del FS compartido (7.1) ================= */
-
-    /**
-     * El picker navega desde la raiz del SUJETO (FilesystemService):
-     * el propietario desde su home (`/` = su <fs_slug>); el admin desde la
-     * raiz del arbol. La notacion virtual es la misma que usa la pagina de
-     * Archivos; al guardar se traduce al path canónico desde la raiz /fs.
-     */
-    public function fsRefreshBrowse(): void
-    {
-        $user = Auth::user();
-
-        try {
-            $listing = app(FilesystemService::class)->list($user, $this->fsBrowse === '' ? '/' : $this->fsBrowse);
-            $this->fsBrowse = $listing['path'];
-            // El picker elige carpetas: los ficheros no se listan.
-            $this->fsEntries = array_values(array_filter(
-                $listing['entries'],
-                fn (array $e) => $e['type'] === 'dir',
-            ));
-            $this->fsError = null;
-        } catch (FileSystemException $e) {
-            $this->fsError = $e->getMessage();
-            $this->fsEntries = [];
-        }
-    }
-
-    public function fsBrowseTo(string $dir): void
-    {
-        $this->fsBrowse = $dir;
-        $this->fsRefreshBrowse();
-    }
-
-    /** El picker "selecciona" el directorio en el que esta parado. */
-    public function fsSelectDir(): void
-    {
-        $this->newFsPath = $this->fsBrowse;
-    }
-
-    /**
-     * Añade (o actualiza) una carpeta en la lista del agente y aplica el
-     * cambio reiniciando el agente (flujo 6.5): los bind mounts son
-     * inmutables tras el create, la sesion se conserva en el volumen.
-     */
-    public function addFsMount(): void
-    {
-        $user = Auth::user();
-        $input = trim((string) $this->newFsPath);
-
-        if ($input === '') {
-            $this->fsError = __('agents.fs_path_required');
-
-            return;
-        }
-
-        // El resolve contiene el path en la raiz del sujeto: el propietario
-        // no puede salirse de su home (un `../otro-usuario/x` -> 404); el
-        // admin puede apuntar a cualquier parte del arbol.
-        try {
-            $physical = app(FilesystemService::class)->resolve($user, $input);
-        } catch (FileSystemException $e) {
-            $this->fsError = $user->isAdmin() ? $e->getMessage() : __('agents.fs_outside_home');
-
-            return;
-        }
-
-        if (! is_dir($physical)) {
-            $this->fsError = __('agents.fs_not_dir');
-
-            return;
-        }
-
-        $mountPath = $this->mountPathFor($user, $input);
-        $this->agent->fsMounts()->updateOrCreate(
-            ['path' => $mountPath],
-            ['mode' => $this->newFsMode],
-        );
-
-        $this->newFsPath = null;
-        $this->fsError = null;
-        $this->applyFsChange();
-        session()->flash('success', __('agents.fs_saved'));
-    }
-
-    public function updateFsMode(string $id, string $mode): void
-    {
-        FsMountMode::from($mode); // valida el valor
-        $this->agent->fsMounts()->whereKey($id)->update(['mode' => $mode]);
-        $this->applyFsChange();
-        session()->flash('success', __('agents.fs_saved'));
-    }
-
-    public function removeFsMount(string $id): void
-    {
-        $this->agent->fsMounts()->whereKey($id)->delete();
-        $this->applyFsChange();
-        session()->flash('success', __('agents.fs_removed'));
-    }
-
-    /** Aplica el cambio de mounts reiniciando (6.5) sin perder la sesion. */
-    protected function applyFsChange(): void
-    {
-        try {
-            app(AgentManager::class)->restart($this->agent->refresh());
-            session()->flash('warning', __('agents.fs_apply_note'));
-        } catch (\Throwable $e) {
-            report($e);
-            session()->flash('error', $e->getMessage());
-        }
-    }
-
-    /**
-     * La notacion virtual del sujeto al path canónico desde la raiz /fs
-     * (la convencion de agent_fs_mounts, sin el prefijo /fs): el admin ya
-     * navega desde la raiz; el propietario desde su home (<fs_slug>).
-     */
-    protected function mountPathFor(User $user, string $virtual): string
-    {
-        $v = $virtual;
-        // Si el path no empieza en '/' ni en './' se antepone el separador
-        // (un 'proyectos' relativo a la home es '/proyectos').
-        if ($v !== '' && $v[0] !== '/' && ! str_starts_with($v, './')) {
-            $v = '/'.$v;
-        }
-        $fromRoot = $user->isAdmin()
-            ? $v
-            : '/'.((string) $user->fs_slug).$v;
-        $path = '/'.ltrim($fromRoot, '/');
-
-        return $path === '/' ? '/' : rtrim($path, '/');
-    }
-
     /**
      * Notacion de la vista para una ruta canonica (Formato de rutas Unix):
      * el propietario la ve relativa a su home; el admin, relativa a la
      * raiz fisica. El prefijo /fs del punto de montaje del agente es
      * interno del contenedor y no se muestra.
      */
-    protected function fsDisplayPath(\App\Models\User $user, string $path, string $ownerHome): string
+    protected function fsDisplayPath(User $user, string $path, string $ownerHome): string
     {
         if ($user->isAdmin()) {
             return $path;
@@ -422,7 +211,8 @@ class Detail extends Component
         $windows = app(Timeline::class)->windows($this->agent->id);
 
         // Carpetas del FS compartido (7.1): canonicas desde la raiz /fs;
-        // "externa" = fuera de la home del propietario del agente.
+        // "externa" = fuera de la home del propietario del agente. Solo
+        // lectura en el panel simple (la edicion vive en la vista avanzada).
         $owner = $this->agent->owner;
         $home = '/'.((string) $owner->fs_slug);
         $fsMounts = $this->agent->fsMounts()

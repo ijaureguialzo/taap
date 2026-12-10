@@ -39,6 +39,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('agents', Agents\Index::class)->name('agents.index');
     Route::get('agents/create', Agents\Create::class)->name('agents.create');
     Route::get('agents/{agent}', Agents\Detail::class)->name('agents.show');
+    Route::get('agents/{agent}/advanced', Agents\Settings::class)->name('agents.advanced');
 
     Route::get('models', Models\Index::class)->name('models.index');
     Route::get('providers', Providers\Index::class)->name('providers.index');

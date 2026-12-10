@@ -75,4 +75,7 @@ return [
     'logs_unavailable' => 'No se pudieron leer los logs (¿Docker caído?).',
     'logs_copy' => 'Copiar',
     'logs_copied' => 'Copiado',
+    'advanced_title' => 'Configuración avanzada',
+    'advanced_link' => 'Configuración avanzada →',
+    'fs_readonly_hint' => 'Solo lectura (edita en la configuración avanzada)',
 ];

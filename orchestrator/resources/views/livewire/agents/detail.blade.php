@@ -185,7 +185,7 @@
                 })();
             </script>
 
-            {{-- Configuracion --}}
+            {{-- Configuracion (simple) --}}
             @if ($canManage)
                 <div class="card">
                     <div class="card-header"><x-icon name="gear" class="me-1" />{{ __('actions.edit') }}</div>
@@ -208,96 +208,28 @@
                             <label class="form-check-label small" for="d-internet">{{ __('agents.internet') }}</label>
                         </div>
                         <div class="mb-2">
-                            <label class="form-label small" for="d-allowed-sites">{{ __('agents.allowed_sites') }}</label>
-                            <textarea id="d-allowed-sites" wire:model="allowed_sites_text" rows="3"
-                                      class="form-control form-control-sm" placeholder="example.com"
-                                      x-bind:disabled="!$wire.internet_enabled"
-                                      @if (! $internet_enabled) disabled @endif></textarea>
-                            <small class="text-muted">{{ __('agents.allowed_sites_hint') }}</small>
-                            <small x-cloak x-show="!$wire.internet_enabled" class="text-muted d-block">{{ __('agents.allowed_sites_ignored') }}</small>
-                            @error('allowed_sites_text')
-                                <small class="text-danger d-block">{{ $message }}</small>
-                            @enderror
-                        </div>
-                        <div class="form-check form-switch mb-3">
-                            <input class="form-check-input" type="checkbox" wire:model="auto_restart" id="d-restart">
-                            <label class="form-check-label small" for="d-restart">{{ __('agents.auto_restart') }}</label>
-                        </div>
-                        <button class="btn btn-primary btn-sm" wire:click="saveConfig"><x-icon name="check-lg" class="me-1" />{{ __('actions.save') }}</button>
-                    </div>
-                </div>
-
-                {{-- Carpetas del FS compartido (shared-filesystem 7.1) --}}
-                <div class="card">
-                    <div class="card-header"><x-icon name="folder2" class="me-1" />{{ __('agents.fs_folders') }}</div>
-                    <div class="card-body">
-                        @forelse ($fsMounts as $m)
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <code class="small flex-grow-1 break-all">{{ $m['display'] }}</code>
-                                @if ($m['external'])
-                                    <span class="badge text-bg-secondary" title="{{ __('agents.fs_external') }}">{{ __('agents.fs_external') }}</span>
-                                @endif
-                                <select class="form-select form-select-sm w-auto"
-                                        x-on:change="$wire.updateFsMode('{{ $m['id'] }}', $event.target.value)">
-                                    @foreach (['disabled' => 'fs_mode.disabled', 'read_only' => 'fs_mode.read_only', 'read_write' => 'fs_mode.read_write'] as $value => $label)
-                                        <option value="{{ $value }}" @selected($m['mode'] === $value)>{{ __('agents.'.$label) }}</option>
-                                    @endforeach
-                                </select>
-                                <button class="btn btn-outline-danger btn-sm" wire:click="removeFsMount('{{ $m['id'] }}')"
-                                        data-confirm="{{ __('agents.fs_removed') }}">
-                                    <x-icon name="trash3" label="{{ __('agents.fs_remove') }}" class="me-1" />
-                                </button>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <small class="text-muted fw-semibold">{{ __('agents.fs_folders') }}</small>
+                                <small class="text-muted font-italic">{{ __('agents.fs_readonly_hint') }}</small>
                             </div>
-                        @empty
-                            <p class="text-muted small mb-2">{{ __('agents.fs_empty') }}</p>
-                        @endforelse
-
-                        <div class="border rounded p-2 mt-2">
-                            <div class="d-flex align-items-center gap-2 mb-1">
-                                <button class="btn btn-outline-secondary btn-sm" wire:click="fsBrowseTo('/')">/
-                                </button>
-                                <code class="small flex-grow-1 break-all">{{ $fsBrowse }}</code>
-                                <button class="btn btn-outline-secondary btn-sm" wire:click="fsSelectDir">{{ __('agents.fs_select') }}</button>
+                            <div class="border rounded p-2 mt-1" style="max-height: 150px; overflow-y: auto;">
+                                @forelse ($fsMounts as $m)
+                                    <div class="d-flex align-items-center gap-2 py-1">
+                                        <code class="small flex-grow-1 break-all">{{ $m['display'] }}</code>
+                                        @if ($m['external'])
+                                            <span class="badge text-bg-secondary" title="{{ __('agents.fs_external') }}">{{ __('agents.fs_external') }}</span>
+                                        @endif
+                                        <span class="badge text-bg-light border">{{ __('agents.fs_mode.'.$m['mode']) }}</span>
+                                    </div>
+                                @empty
+                                    <p class="text-muted small mb-0">{{ __('agents.fs_empty') }}</p>
+                                @endforelse
                             </div>
-                            <table class="table table-sm table-bordered align-middle mb-2">
-                                <tbody>
-                                    @forelse ($fsEntries as $e)
-                                        <tr>
-                                            <td>
-                                                <button class="btn btn-link btn-sm p-0 text-start" wire:click="fsBrowseTo('{{ $fsBrowse === '/' ? '/' : rtrim($fsBrowse, '/') }}/{{ $e['name'] }}')">
-                                                    <x-icon name="folder2" class="me-1" />{{ $e['name'] }}
-                                                </button>
-                                            </td>
-                                            <td class="text-end small text-muted">{{ __('files.type.dir') }}</td>
-                                        </tr>
-                                    @empty
-                                        <tr><td class="text-muted small">{{ __('files.empty') }}</td></tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                            <div class="d-flex gap-2">
-                                <input type="text" wire:model="newFsPath" class="form-control form-control-sm flex-grow-1"
-                                       placeholder="{{ __('agents.fs_path_ph') }}" wire:keydown.enter="addFsMount">
-                                <select wire:model="newFsMode" class="form-select form-select-sm w-auto">
-                                    @foreach (['disabled' => 'fs_mode.disabled', 'read_only' => 'fs_mode.read_only', 'read_write' => 'fs_mode.read_write'] as $value => $label)
-                                        <option value="{{ $value }}">{{ __('agents.'.$label) }}</option>
-                                    @endforeach
-                                </select>
-                                <button class="btn btn-primary btn-sm" wire:click="addFsMount"><x-icon name="plus-lg" class="me-1" />{{ __('agents.fs_add') }}</button>
-                            </div>
-                            @if ($fsError)
-                                <div class="text-danger small mt-1">{{ $fsError }}</div>
-                            @endif
                         </div>
-                    </div>
-                </div>
-
-                <div class="card border-danger">
-                    <div class="card-body py-2">
-                        <button class="btn btn-outline-danger btn-sm" wire:click="delete"
-                                data-confirm="{{ __('agents.delete_confirm') }}">
-                            <x-icon name="trash3" label="{{ __('agents.delete') }}" class="me-1" />{{ __('agents.delete') }}
-                        </button>
+                        <div class="d-flex gap-2 align-items-center mt-2">
+                            <button class="btn btn-primary btn-sm" wire:click="saveConfig"><x-icon name="check-lg" class="me-1" />{{ __('actions.save') }}</button>
+                            <a href="{{ route('agents.advanced', $agent) }}" wire:navigate class="btn btn-outline-secondary btn-sm">{{ __('agents.advanced_link') }}</a>
+                        </div>
                     </div>
                 </div>
             @endif
