@@ -2,7 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Enums\AgentStatus;
 use App\Enums\UserRole;
+use App\Models\Agent;
 use App\Models\McpServer;
 use App\Models\Model;
 use App\Models\ModelProvider;
@@ -22,43 +24,66 @@ class TaapSeeder extends Seeder
                 'role' => UserRole::Admin,
                 'locale' => 'es',
                 'email_verified_at' => now(),
+                'agent_quota' => 10,
             ]
         );
 
-        // Provider de ejemplo: el Model Proxy se apoya en claves de estos
-        $provider = ModelProvider::firstOrCreate(
-            ['name' => 'openai'],
+        // Proveedores configurados (Model Proxy)
+        $ollama = ModelProvider::firstOrCreate(
+            ['name' => 'ollama'],
             [
-                'type' => 'openai',
-                'base_url' => 'https://api.openai.com/v1',
+                'type' => 'anthropic',
+                'base_url' => 'http://host.docker.internal:11434',
                 'created_by' => $admin->id,
             ]
         );
 
-        Model::firstOrCreate(
-            ['provider_id' => $provider->id, 'model_id' => 'gpt-5.2'],
-            ['name' => 'GPT 5.2', 'context_window' => 272000, 'max_tokens' => 128000]
-        );
-        Model::firstOrCreate(
-            ['provider_id' => $provider->id, 'model_id' => 'gpt-5.2-mini'],
-            ['name' => 'GPT 5.2 Mini', 'context_window' => 128000, 'max_tokens' => 64000]
-        );
-
-        // Provider local de ejemplo (router Qwen en el host; en el
-        // despliegue en contenedor se resuelve via host.docker.internal).
-        $qwenBase = (string) config('taap.seed.qwen_base_url');
-        $qwen = ModelProvider::firstOrCreate(
-            ['name' => 'qwen-local'],
+        $splash = ModelProvider::firstOrCreate(
+            ['name' => 'splash'],
             [
                 'type' => 'openai',
-                'base_url' => $qwenBase,
+                'base_url' => 'http://host.docker.internal:8000/v1',
                 'created_by' => $admin->id,
             ]
         );
-        Model::firstOrCreate(
-            ['provider_id' => $qwen->id, 'model_id' => 'orcarouter/Qwen3.8-27B-Uncensored-MLX'],
-            ['name' => 'Qwen 3.8 27B (local)', 'context_window' => 262144, 'max_tokens' => 32768]
-        );
+
+        // Modelos configurados (name/ctx/max del estado actual)
+        $models = [];
+        foreach ([
+            ['provider' => $ollama, 'model_id' => 'qwen3.5:0.8b-mlx', 'name' => 'qwen3.5:0.8b-mlx'],
+            ['provider' => $splash, 'model_id' => 'mlx-community/Inkling-2-Mini-4bit', 'name' => 'mlx-community/Inkling-2-Mini-4bit'],
+        ] as $data) {
+            $models[$data['model_id']] = Model::firstOrCreate(
+                ['provider_id' => $data['provider']->id, 'model_id' => $data['model_id']],
+                [
+                    'name' => $data['name'],
+                    'context_window' => $data['context_window'] ?? null,
+                    'max_tokens' => $data['max_tokens'] ?? null,
+                ]
+            );
+        }
+
+        // Agentes configurados (offline; se provisionan al arrancar)
+        foreach ([
+            ['name' => 'Uno', 'runtime' => 'pi', 'model_id' => 'mlx-community/Inkling-2-Mini-4bit'],
+            ['name' => 'Dos', 'runtime' => 'hermes', 'model_id' => 'mlx-community/Inkling-2-Mini-4bit'],
+            ['name' => 'Tres', 'runtime' => 'claude', 'model_id' => 'qwen3.5:0.8b-mlx'],
+            ['name' => 'Cuatro', 'runtime' => 'codex', 'model_id' => 'mlx-community/Inkling-2-Mini-4bit'],
+            ['name' => 'Cinco', 'runtime' => 'opencode', 'model_id' => 'mlx-community/Inkling-2-Mini-4bit'],
+        ] as $data) {
+            Agent::firstOrCreate(
+                ['name' => $data['name']],
+                [
+                    'owner_id' => $admin->id,
+                    'runtime' => $data['runtime'],
+                    'status' => AgentStatus::Offline,
+                    'image' => (string) config("taap.runtimes.{$data['runtime']}.image"),
+                    'internet_enabled' => false,
+                    'auto_restart' => true,
+                    'model_id' => $models[$data['model_id']]->id,
+                ]
+            );
+        }
 
         // Servidor MCP de ejemplo (filesystem via stdio, dentro del contenedor)
         McpServer::firstOrCreate(

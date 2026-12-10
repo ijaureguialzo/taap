@@ -38,11 +38,6 @@ return [
         'scheme' => env('TAAP_PUBLIC_SCHEME', env('REVERB_SCHEME', 'http')),
     ],
 
-    /* Solo seed (php artisan db:seed); no usarse en codigo de produccion. */
-    'seed' => [
-        'qwen_base_url' => env('TAAP_QWEN_BASE_URL', 'http://127.0.0.1:8000/v1'),
-    ],
-
     'agents' => [
         /* Cuota por defecto de agentes EN EJECUCION por usuario (administrable). */
         'default_quota' => (int) env('TAAP_AGENT_QUOTA', 3),

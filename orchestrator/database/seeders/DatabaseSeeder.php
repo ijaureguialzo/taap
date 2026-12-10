@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed de la aplicacion (ver TaapSeeder: admin + providers de ejemplo).
+     * Seed de la aplicacion (ver TaapSeeder: admin + proveedores, modelos y agentes configurados).
      */
     public function run(): void
     {
