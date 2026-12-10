@@ -7,6 +7,7 @@ return [
     'mcp' => 'MCP',
     'files' => 'Files',
     'health' => 'Health',
+    'settings' => 'System settings',
     'usage' => 'Usage',
     'audit' => 'Audit',
     'users' => 'Users',

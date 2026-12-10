@@ -69,6 +69,7 @@
                         <li class="nav-item"><a class="nav-link" href="{{ route('audit.index') }}"><x-icon name="clock-history" class="me-1" />{{ __('nav.audit') }}</a></li>
                         <li class="nav-item"><a class="nav-link" href="{{ route('usage.index') }}"><x-icon name="graph-up" class="me-1" />{{ __('nav.usage') }}</a></li>
                         <li class="nav-item"><a class="nav-link" href="{{ route('health.index') }}"><x-icon name="activity" class="me-1" />{{ __('nav.health') }}</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ route('settings.index') }}"><x-icon name="gear" class="me-1" />{{ __('nav.settings') }}</a></li>
                     @endif
                 </ul>
                 <span class="navbar-text me-3 d-none d-md-inline">

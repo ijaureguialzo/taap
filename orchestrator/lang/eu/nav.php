@@ -7,6 +7,7 @@ return [
     'mcp' => 'MCP',
     'files' => 'Fitxak',
     'health' => 'Osa',
+    'settings' => 'Sistemaren ezarpenak',
     'usage' => 'Erabilera',
     'audit' => 'Auditoria',
     'users' => 'Erabiltzaileak',

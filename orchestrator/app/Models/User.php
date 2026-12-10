@@ -167,6 +167,14 @@ class User extends Authenticatable implements \Laravel\Fortify\Contracts\Passkey
         return $this->hasMany(Agent::class, 'owner_id');
     }
 
+    /**
+     * @return HasMany<UserMemoryRoom, $this>
+     */
+    public function memoryRooms(): HasMany
+    {
+        return $this->hasMany(UserMemoryRoom::class, 'user_id');
+    }
+
     public function runningAgentsCount(): int
     {
         return $this->agents()

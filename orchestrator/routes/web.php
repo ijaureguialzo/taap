@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Livewire\Agents;
+use App\Livewire\Settings;
 use App\Livewire\Profile;
 use App\Livewire\Files;
 use App\Livewire\Mcp;
@@ -73,6 +74,8 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('role:admin')->name('usage.index');
     Route::get('health', Health\Index::class)
         ->middleware('role:admin')->name('health.index');
+    Route::get('system-settings', Settings\Index::class)
+        ->middleware('role:admin')->name('settings.index');
 
     Route::get('profile', Profile::class)->name('profile.edit');
 });

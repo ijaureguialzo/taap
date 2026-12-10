@@ -14,7 +14,7 @@
 
 ## 3. Curador y ajustes del sistema
 
-- [ ] 3.1 Implementar el job `TaapMemoryCurate` (agrega eventos persistidos → LLM por Model Proxy → síntesis; fallback heurístico; salta en turnos activos) y verificar con tests unit y de job que escribe la síntesis y no falla al modelo
+- [x] 3.1 Implementar el job `TaapMemoryCurate` (agrega eventos persistidos → LLM por Model Proxy → síntesis; fallback heurístico; salta en turnos activos) y verificar con tests unit y de job que escribe la síntesis y no falla al modelo
 - [ ] 3.2 Construir la página admin «Ajustes del sistema» (después de «Salud») con la configuración del modelo del curador y validación contra el registro de modelos, y verificar con feature tests del acceso (403 no-admin) y de guardado/validación (422)
 
 ## 4. Comunicación entre agentes

@@ -62,7 +62,7 @@
                        class="form-control form-control-sm flex-grow-1"
                        placeholder="{{ __('agents.memory_search_ph') }}">
                 <button class="btn btn-outline-secondary btn-sm" wire:click="crearMemoria"><x-icon name="plus-lg" class="me-1" />{{ __('agents.memory_add') }}</button>
-                <button class="btn btn-outline-primary btn-sm" wire:click="compartirMemoria"><x-icon name="share-2" class="me-1" />{{ __('agents.memory_share') }}</button>
+                <button class="btn btn-outline-primary btn-sm" wire:click="compartirMemoria"><x-icon name="share" class="me-1" />{{ __('agents.memory_share') }}</button>
             </div>
             <div class="mb-2">
                 <textarea wire:model="memoriaNueva" rows="2" class="form-control form-control-sm"
