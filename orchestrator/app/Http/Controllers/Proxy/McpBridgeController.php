@@ -37,6 +37,16 @@ class McpBridgeController extends Controller
 
         $serverName = (string) $request->query('server', '');
 
+        // Servidor «memoria» (agent-memory-and-communication D3): se
+        // resuelve dentro del bridge (no es un servidor de catálogo ni se
+        // renderiza en la imagen del agente). Todas las herramientas operan
+        // sobre la memoria privada del propio agente.
+        if ($serverName === 'memoria') {
+            $body = $request->all();
+
+            return new JsonResponse($this->handleMemory($body, $agent), 200);
+        }
+
         $server = $agent->mcpServers()
             ->get()
             ->first(fn (McpServer $s) => $s->name === $serverName && $s->enabled);
@@ -62,6 +72,166 @@ class McpBridgeController extends Controller
 
             return $this->rpcError($body['id'] ?? null, -32000, 'error en el server MCP: '.$e->getMessage());
         }
+    }
+
+    /**
+     * Responde a las peticiones JSON-RPC del servidor «memoria» (recordar /
+     * releer / olvidar) contra la memoria privada del agente. La respuesta
+     * sigue el formato MCP v1 (tools/list + tools/call).
+     *
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
+    protected function handleMemory(array $body, Agent $agent): array
+    {
+        $id = $body['id'] ?? null;
+        $method = (string) ($body['method'] ?? '');
+
+        switch ($method) {
+            case 'initialize':
+                return $this->memoryOk($id, [
+                    'protocolVersion' => '2024-11-05',
+                    'capabilities' => ['tools' => new \stdClass],
+                    'serverInfo' => ['name' => 'memoria', 'version' => '1.0.0'],
+                ]);
+
+            case 'tools/list':
+                return $this->memoryOk($id, ['tools' => [
+                    $this->memoryTool('recordar', 'Guarda un recuerdo en la memoria privada del agente. El texto no puede estar vacío.', ['texto' => 'string']),
+                    $this->memoryTool('releer', 'Lista los recuerdos del agente (texto completo), opcionalmente filtrando por consulta.', ['consulta' => 'string']),
+                    $this->memoryTool('olvidar', 'Borra un recuerdo del agente por su id.', ['id' => 'number']),
+                ]]);
+
+            case 'tools/call':
+                $params = (array) ($body['params'] ?? []);
+                $name = (string) ($params['name'] ?? '');
+                $args = (array) ($params['arguments'] ?? []);
+
+                return match ($name) {
+                    'recordar' => $this->memoryRecordar($id, $args, $agent),
+                    'releer' => $this->memoryReleer($id, $args, $agent),
+                    'olvidar' => $this->memoryOlvidar($id, $args, $agent),
+                    default => $this->memoryError($id, "herramienta desconocida: {$name}"),
+                };
+
+            default:
+                // notificaciones (notifications/initialized) y otros: acknowledge sin contenido
+                if ($id === null) {
+                    return ['jsonrpc' => '2.0', 'id' => null, 'result' => new \stdClass];
+                }
+
+                return $this->memoryError($id, "método no soportado: {$method}");
+        }
+    }
+
+    /**
+     * @param  list<string>  $fieldDocs
+     * @return array<string, mixed>
+     */
+    protected function memoryTool(string $name, string $description, array $fieldDocs): array
+    {
+        $properties = [];
+        foreach ($fieldDocs as $field => $type) {
+            $properties[$field] = ['type' => $type, 'description' => $field];
+        }
+
+        return [
+            'name' => $name,
+            'description' => $description,
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => $properties,
+                'required' => array_keys($properties),
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     * @return array<string, mixed>
+     */
+    protected function memoryRecordar(mixed $id, array $args, Agent $agent): array
+    {
+        $texto = trim((string) ($args['texto'] ?? $args['body'] ?? ''));
+        if ($texto === '') {
+            return $this->memoryError($id, 'recordar requiere un texto no vacío (campo "texto")');
+        }
+
+        $memory = $agent->memories()->create([
+            'created_by' => 'agent',
+            'author_agent_id' => $agent->id,
+            'body' => $texto,
+        ]);
+
+        return $this->memoryOk($id, [
+            'content' => [['type' => 'text', 'text' => "Recuerdo guardado (#{$memory->id})."]],
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     * @return array<string, mixed>
+     */
+    protected function memoryReleer(mixed $id, array $args, Agent $agent): array
+    {
+        $consulta = trim((string) ($args['consulta'] ?? $args['query'] ?? ''));
+
+        $items = $agent->memories()
+            ->when($consulta !== '', fn ($q) => $q->where('body', 'like', "%{$consulta}%"))
+            ->orderByDesc('created_at')
+            ->limit(50)
+            ->get();
+
+        $lines = $items->map(fn ($m) => "#{$m->id}: {$m->body}")->all();
+        $text = $lines === [] ? 'Sin recuerdos que coincidan.' : implode("\n", $lines);
+
+        return $this->memoryOk($id, [
+            'content' => [['type' => 'text', 'text' => $text]],
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     * @return array<string, mixed>
+     */
+    protected function memoryOlvidar(mixed $id, array $args, Agent $agent): array
+    {
+        $memoryId = (int) ($args['id'] ?? 0);
+        if ($memoryId <= 0) {
+            return $this->memoryError($id, 'olvidar requiere un id entero (campo "id")');
+        }
+
+        $memory = $agent->memories()->whereKey($memoryId)->first();
+        if (! $memory) {
+            return $this->memoryError($id, "recuerdo #{$memoryId} no encontrado");
+        }
+
+        $memory->delete();
+
+        return $this->memoryOk($id, [
+            'content' => [['type' => 'text', 'text' => "Recuerdo #{$memoryId} eliminado."]],
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    protected function memoryOk(mixed $id, array $result): array
+    {
+        return ['jsonrpc' => '2.0', 'id' => $id, 'result' => $result];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function memoryError(mixed $id, string $message): array
+    {
+        return [
+            'jsonrpc' => '2.0',
+            'id' => $id,
+            'error' => ['code' => -32000, 'message' => $message],
+        ];
     }
 
     /**
