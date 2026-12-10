@@ -25,7 +25,7 @@
 
 ## 5. Auditoría y cierre
 
-- [ ] 5.1 Registrar en `audit_log` las acciones de compartir/editar/borrar memoria y sala y verificar con tests de auditoría
+- [x] 5.1 Registrar en `audit_log` las acciones de compartir/editar/borrar memoria y sala y verificar con tests de auditoría
 - [ ] 5.2 Ejecutar la suite de tests completa y verificar la navegación (página de ajustes del sistema tras «Salud») y la sección «Memoria» manualmente o con tests de integración
 
 ## Workflow follow-up
