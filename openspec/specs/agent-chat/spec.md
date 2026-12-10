@@ -222,20 +222,39 @@ En el despliegue con proxy inverso, el servidor de eventos SHALL ser alcanzable 
 - **WHEN** se regenera el certificado del despliegue incluyendo el nuevo host del websocket
 - **THEN** los clientes logran establecer la conexión TLS y el streaming funciona en el dominio nuevo
 
-### Requirement: Chat scroll behavior
-El historial del chat en la página de detalle SHALL mantener anclada la vista al final de la conversación cuando llegue contenido nuevo si el usuario estaba cerca del final antes del cambio. Si el usuario ha desplazado la vista hacia arriba para leer historial, la llegada de contenido nuevo SHALL conservar su posición. Un mensaje nuevo nunca SHALL desplazar la vista al principio del historial, ni aunque el mecanismo de renderizado sustituya el contenedor del historial.
+### Requirement: Conversation auto-follow
+El historial del chat SHALL seguir al final de la conversación en tiempo real (deltas del agente incluidos) mientras el usuario esté adherido al final. El sistema SHALL desactivar el seguimiento en cuanto el usuario desplaza el historial hacia arriba del final, y SHALL reactivarlo en cuanto el usuario regresa al extremo (o pulsa el botón "Ir al final"), sin mover la posición de lectura mientras el usuario está leyendo histórico.
 
-#### Scenario: Agent replies while user is at the end
-- **WHEN** el agente responde (streaming o mensaje final) y el usuario estaba leyendo el final de la conversación
-- **THEN** la vista permanece en el final y el contenido nuevo es visible sin intervención del usuario
+#### Scenario: Streaming al final
+- **WHEN** el agente produce contenido en streaming y el usuario está adherido al final de la conversación
+- **THEN** el historial se desplaza de modo que el último contenido visible siempre queda dentro del área visible del chat
 
-#### Scenario: User reading history during a reply
-- **WHEN** el agente sigue respondiendo mientras el usuario ha subido a leer mensajes anteriores
-- **THEN** la posición de lectura se conserva y el contenido nuevo no desplaza la vista
+#### Scenario: Usuario leyendo histórico
+- **WHEN** el usuario desplaza el historial hacia arriba (lejano del final) y el agente sigue produciendo contenido
+- **THEN** el historial no se desplaza y el usuario puede leer el contenido sin interrupción
+
+#### Scenario: Usuario regresa al final
+- **WHEN** el usuario que estaba leyendo histórico desplaza el historial de nuevo al extremo
+- **THEN** el seguimiento se reactiva y el historial vuelve a adherirse al final (incluido el contenido ya producido)
 
 #### Scenario: Long history does not jump to top
 - **WHEN** un mensaje largo llega a un historial que excede la altura del viewport y la vista estaba en el final
 - **THEN** la vista no salta al principio del historial
+
+### Requirement: "Ir al final" button
+El chat SHALL ofrecer un botón visible «Ir al final» (con etiqueta legible y accesible) que muestra el mensaje más reciente cuando el usuario ha subido del final de la conversación. Al pulsarlo, la conversación SHALL desplazarse instantáneamente (sin animación) hasta el extremo inferior del historial, dejando el scrollbar apoyado en el extremo, y el botón SHALL ocultarse en cuanto el usuario está adherido al final.
+
+#### Scenario: Botón visible al subir
+- **WHEN** el usuario desplaza el historial hacia arriba del final
+- **THEN** el botón «Ir al final» aparece y el historial no se mueve
+
+#### Scenario: Pulsar el botón
+- **WHEN** el usuario pulsa el botón «Ir al final»
+- **THEN** el historial se desplaza instantáneamente hasta el extremo inferior y el scrollbar queda apoyado en el extremo, sin animación ni rebote
+
+#### Scenario: Adherido al final
+- **WHEN** el usuario está adherido al final de la conversación (al cargar, al enviar, al recibir el mensaje final o tras pulsar el botón)
+- **THEN** el botón «Ir al final» está oculto
 
 ### Requirement: Markdown rendering in chat
 El contenido de las burbujas del chat (agente y usuario) SHALL renderizarse como Markdown sanitizado (código, listas, tablas, enlaces, énfasis) en el historial y durante el streaming, en los dos temas. El contenido sin constructos Markdown se pintará como texto plano. El HTML resultante SHALL estar sanitizado: el contenido del agente no SHALL poder inyectar o ejecutar HTML (scripts, atributos de evento). La sección de razonamiento se mantiene como texto plano.
