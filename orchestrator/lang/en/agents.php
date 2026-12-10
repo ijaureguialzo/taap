@@ -91,6 +91,9 @@ return [
     'memory_required' => 'The memory cannot be empty.',
     'memory_delete' => 'Delete',
     'memory_delete_confirm' => 'Delete this memory?',
+    'memory_share' => 'Share memories with the rest of the agents',
+    'memory_share_hint' => "Copies the agent memories into the user's shared read-only room (other agents can read them; nobody can write there).",
+    'memory_shared' => 'Memories shared in the room (:count memories).',
     'fs_readonly_hint' => 'Read-only (edit in Advanced configuration)',
     // Table controls (container + selection + bulk)
     'select_all' => 'Select all',

@@ -8,6 +8,7 @@ use App\Enums\FsMountMode;
 use App\Jobs\BridgeApplyConfig;
 use App\Models\Agent;
 use App\Models\AgentMemory;
+use App\Models\UserMemoryRoom;
 use App\Models\Model;
 use App\Models\User;
 use App\Services\AuditLogger;
@@ -317,7 +318,7 @@ class Settings extends Component
         return $path;
     }
 
-    /* ───────────── Memoria (2.1) ───────────── */
+    /* ───────────── Memoria (2.1 + 2.4) ───────────── */
 
     /** Memoria del agente, filtrada por la búsqueda (case-insensitive). */
     protected function memorias()
@@ -423,6 +424,34 @@ class Settings extends Component
             $this->cancelarEdicionMemoria();
         }
         session()->flash('success', __('agents.memory_deleted'));
+    }
+
+    /**
+     * 2.4 — Copia la memoria actual del agente en la sala de lectura
+     * compartida del usuario (borra las filas previas del agente y las
+     * sustituye por la copia actual). Nadie puede escribir en la sala por
+     * otros caminos (MCP incluido): solo la lectura desde el prompt.
+     */
+    public function compartirMemoria(): void
+    {
+        $this->assertCanManageMemories();
+
+        $ownerId = $this->agent->owner_id;
+
+        UserMemoryRoom::where('user_id', $ownerId)
+            ->where('entry_agent_id', $this->agent->id)
+            ->delete();
+
+        $memories = $this->agent->memories()->orderBy('id')->get();
+        foreach ($memories as $memory) {
+            UserMemoryRoom::create([
+                'user_id' => $ownerId,
+                'entry_agent_id' => $this->agent->id,
+                'entry_body' => $memory->body,
+            ]);
+        }
+
+        session()->flash('success', __('agents.memory_shared', ['count' => $memories->count()]));
     }
 
     public function render(): View

@@ -91,6 +91,9 @@ return [
     'memory_required' => 'El recuerdo no puede estar vacío.',
     'memory_delete' => 'Eliminar',
     'memory_delete_confirm' => '¿Eliminar este recuerdo?',
+    'memory_share' => 'Compartir recuerdos con el resto de agentes',
+    'memory_share_hint' => 'Copia los recuerdos del agente en la sala de lectura compartida del usuario (los demás agentes pueden leerlos; nadie puede escribir ahí).',
+    'memory_shared' => 'Memoria compartida en la sala (:count recuerdos).',
     'fs_readonly_hint' => 'Solo lectura (edita en la configuración avanzada)',
     // Controles de la tabla (contenedor + selección + masivos)
     'select_all' => 'Seleccionar todos',

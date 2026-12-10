@@ -91,5 +91,8 @@ return [
     'memory_required' => 'Oroimenak ezin izan da hutsik.',
     'memory_delete' => 'Kendu',
     'memory_delete_confirm' => 'Kendu oroimen hau?',
+    'memory_share' => 'Partaide oroimenak gainerako agenteekin',
+    'memory_share_hint' => 'Agentea oroimenak errazten ditu erabiltzailearen kompartida irakurketa gelateran (gainerako agenteek irakurri dezakete; inoren ez dute idatzi ahal izango bertan).',
+    'memory_shared' => 'Memoria gelateran partekatua (:count oroime).',
     'fs_readonly_hint' => 'Irakurketa soilik (editatu ezaugarria konfigurazioan)',
 ];
