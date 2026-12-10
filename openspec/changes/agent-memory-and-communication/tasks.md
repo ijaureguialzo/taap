@@ -15,11 +15,11 @@
 ## 3. Curador y ajustes del sistema
 
 - [x] 3.1 Implementar el job `TaapMemoryCurate` (agrega eventos persistidos → LLM por Model Proxy → síntesis; fallback heurístico; salta en turnos activos) y verificar con tests unit y de job que escribe la síntesis y no falla al modelo
-- [ ] 3.2 Construir la página admin «Ajustes del sistema» (después de «Salud») con la configuración del modelo del curador y validación contra el registro de modelos, y verificar con feature tests del acceso (403 no-admin) y de guardado/validación (422)
+- [x] 3.2 Construir la página admin «Ajustes del sistema» (después de «Salud») con la configuración del modelo del curador y validación contra el registro de modelos, y verificar con feature tests del acceso (403 no-admin) y de guardado/validación (422)
 
 ## 4. Comunicación entre agentes
 
-- [ ] 4.1 Implementar el job `AgentChannelSend` (entrega inmediata si el destinatario está listo, encolado FIFO si ocupado, arranque si offline) y verificar con tests de los tres casos
+- [x] 4.1 Implementar el job `AgentChannelSend` (entrega inmediata si el destinatario está listo, encolado FIFO si ocupado, arranque si offline) y verificar con tests de los tres casos
 - [ ] 4.2 Persistir el mensaje de canal en el chat del destinatario (`author='agent'`, `meta.kind='channel'`, `meta.sender_agent_id`) y renderizarlo en el chat con distintivo de agente emisor, y verificar con tests de historial y de renderizado
 - [ ] 4.3 Exponer el envío entre agentes (servicio + API + UI del chat) con validación de propietario, y verificar con tests de envío (202/400 según el estado y el acceso)
 

@@ -58,6 +58,13 @@
                 @endphp
                 <div class="d-flex mb-3" id="msg-{{ $msg['id'] }}">
                     <div class="bubble bubble-agent">
+                        @if (($msg['meta']['kind'] ?? null) === 'channel' && ($msg['sender_agent_name'] ?? null))
+                            <div class="small mb-1">
+                                <span class="badge text-bg-info text-dark" title="{{ __('chat.channel_badge_title') }}">
+                                    <x-icon name="send-fill" class="me-1" />{{ __('chat.channel_badge', ['sender' => $msg['sender_agent_name']]) }}
+                                </span>
+                            </div>
+                        @endif
                         <div class="small mb-1">{{ $agent->name }} · <time wire:ignore class="chat-time" data-time="{{ $msg['at'] }}">{{ $msg['at'] }}</time></div>
 
                         @if ($thinking !== '')

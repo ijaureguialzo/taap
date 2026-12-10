@@ -25,5 +25,7 @@ return [
     'search_empty' => 'No results.',
     'export_md' => 'Export MD',
     'export_json' => 'Export JSON',
+    'channel_badge' => 'from :sender',
+    'channel_badge_title' => 'Message sent by another agent of the same user (channel)',
     'go_to_end' => 'Go to end',
 ];

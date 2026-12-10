@@ -327,7 +327,7 @@ class Chat extends Component
     /** @return array<int, array<string, mixed>> */
     protected function history(): array
     {
-        return ChatMessage::where('agent_id', $this->agent->id)
+        $messages = ChatMessage::where('agent_id', $this->agent->id)
             ->latest('id')
             ->take(200)
             ->get()
@@ -338,8 +338,31 @@ class Chat extends Component
                 'content' => $m->content,
                 'at' => $m->created_at?->toIso8601String(),
                 'meta' => $m->meta ?? null,
-            ])
+            ]);
+
+        // Distintivo de canal (agent-memory-and-communication 4.2): el
+        // agente emisor se resuelve con UN consulta (sin N+1).
+        $senderIds = $messages
+            ->filter(fn (array $m) => ($m['meta']['kind'] ?? null) === 'channel')
+            ->map(fn (array $m) => (int) ($m['meta']['sender_agent_id'] ?? 0))
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values()
             ->all();
+        $senderNames = $senderIds === []
+            ? []
+            : \App\Models\Agent::whereIn('id', $senderIds)->pluck('name', 'id')->all();
+
+        return $messages->map(function (array $m) use ($senderNames) {
+            if (($m['meta']['kind'] ?? null) === 'channel') {
+                $senderId = (int) ($m['meta']['sender_agent_id'] ?? 0);
+                $m['sender_agent_name'] = $senderNames[$senderId] ?? null;
+            } else {
+                $m['sender_agent_name'] = null;
+            }
+
+            return $m;
+        })->values()->all();
     }
 
     /**

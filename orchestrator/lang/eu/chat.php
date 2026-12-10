@@ -25,5 +25,7 @@ return [
     'search_empty' => 'Emaitzarik ez.',
     'export_md' => 'MD esportatu',
     'export_json' => 'JSON esportatu',
+    'channel_badge' => ':sender -tik',
+    'channel_badge_title' => 'El mismo erabiltzaileko beste agente batek bidalitako mezua (kanala)',
     'go_to_end' => 'Amaierara jo',
 ];
