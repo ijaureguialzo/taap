@@ -21,7 +21,7 @@
 
 - [x] 4.1 Implementar el job `AgentChannelSend` (entrega inmediata si el destinatario está listo, encolado FIFO si ocupado, arranque si offline) y verificar con tests de los tres casos
 - [x] 4.2 Persistir el mensaje de canal en el chat del destinatario (`author='agent'`, `meta.kind='channel'`, `meta.sender_agent_id`) y renderizarlo en el chat con distintivo de agente emisor, y verificar con tests de historial y de renderizado
-- [ ] 4.3 Exponer el envío entre agentes (servicio + API + UI del chat) con validación de propietario, y verificar con tests de envío (202/400 según el estado y el acceso)
+- [x] 4.3 Exponer el envío entre agentes (servicio + API + UI del chat) con validación de propietario, y verificar con tests de envío (202/400 según el estado y el acceso)
 
 ## 5. Auditoría y cierre
 

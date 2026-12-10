@@ -406,6 +406,12 @@ class Settings extends Component
         }
 
         $memory->update(['body' => $body]);
+
+        $user = Auth::user();
+        if ($user) {
+            app(AuditLogger::class)->log($user, 'memory.edited', 'agent', (string) $this->agent->id, ['id' => $memory->id]);
+        }
+
         $this->cancelarEdicionMemoria();
         session()->flash('success', __('agents.memory_saved'));
     }
@@ -420,6 +426,12 @@ class Settings extends Component
         }
 
         $memory->delete();
+
+        $user = Auth::user();
+        if ($user) {
+            app(AuditLogger::class)->log($user, 'memory.deleted', 'agent', (string) $this->agent->id, ['id' => $id]);
+        }
+
         if ($this->memoriaEditId === $id) {
             $this->cancelarEdicionMemoria();
         }
@@ -448,6 +460,13 @@ class Settings extends Component
                 'user_id' => $ownerId,
                 'entry_agent_id' => $this->agent->id,
                 'entry_body' => $memory->body,
+            ]);
+        }
+
+        $user = Auth::user();
+        if ($user) {
+            app(AuditLogger::class)->log($user, 'memory.shared', 'agent', (string) $this->agent->id, [
+                'memories' => $memories->count(),
             ]);
         }
 

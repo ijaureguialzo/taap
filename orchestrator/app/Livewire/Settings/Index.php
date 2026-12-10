@@ -3,6 +3,7 @@
 namespace App\Livewire\Settings;
 
 use App\Models\Model;
+use App\Services\AuditLogger;
 use App\Models\User;
 use App\Models\UserMemoryRoom;
 use App\Support\Settings;
@@ -108,6 +109,14 @@ class Index extends Component
         }
 
         $row->update(['entry_body' => $body]);
+
+        $user = Auth::user();
+        if ($user) {
+            app(AuditLogger::class)->log($user, 'room.edited', 'room', (string) $row->id, [
+                'agent_id' => $row->entry_agent_id,
+            ]);
+        }
+
         $this->cancelarEdicionSala();
         session()->flash('success', __('settings.room_saved'));
     }
@@ -120,6 +129,13 @@ class Index extends Component
         }
 
         $row->delete();
+
+        $user = Auth::user();
+        if ($user) {
+            app(AuditLogger::class)->log($user, 'room.deleted', 'room', (string) $id, [
+                'agent_id' => $row->entry_agent_id,
+            ]);
+        }
 
         if ($this->salaEditId === $id) {
             $this->cancelarEdicionSala();
