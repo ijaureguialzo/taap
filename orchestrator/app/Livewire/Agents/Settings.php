@@ -7,6 +7,7 @@ use App\Agents\EgressSync;
 use App\Enums\FsMountMode;
 use App\Jobs\BridgeApplyConfig;
 use App\Models\Agent;
+use App\Models\AgentMemory;
 use App\Models\Model;
 use App\Models\User;
 use App\Services\AuditLogger;
@@ -31,6 +32,16 @@ class Settings extends Component
     public bool $auto_restart = false;
 
     public ?int $model_id = null;
+
+    /* Memoria (agent-memory-and-communication 2.1) */
+
+    public string $memoriaBusqueda = '';
+
+    public string $memoriaNueva = '';
+
+    public ?int $memoriaEditId = null;
+
+    public string $memoriaEditBody = '';
 
     /* Carpetas del FS compartido (shared-filesystem 7.1) */
 
@@ -306,6 +317,114 @@ class Settings extends Component
         return $path;
     }
 
+    /* ───────────── Memoria (2.1) ───────────── */
+
+    /** Memoria del agente, filtrada por la búsqueda (case-insensitive). */
+    protected function memorias()
+    {
+        $q = trim($this->memoriaBusqueda);
+
+        return $this->agent->memories()
+            ->when($q !== '', fn ($query) => $query->where('body', 'like', "%{$q}%"))
+            ->orderByDesc('created_at')
+            ->get();
+    }
+
+    /** El acceso lo garantizó mount(); se re-verifica en cada acción. */
+    protected function assertCanManageMemories(): void
+    {
+        $user = Auth::user();
+        if ($user === null || (! $user->isAdmin() && $this->agent->owner_id !== $user->id)) {
+            abort(403);
+        }
+    }
+
+    public function updatedMemoriaBusqueda(): void
+    {
+        // Livewire: la lista se re-renderiza en cada update (render()).
+    }
+
+    public function crearMemoria(): void
+    {
+        $this->assertCanManageMemories();
+
+        $body = trim($this->memoriaNueva);
+        if ($body === '') {
+            return;
+        }
+
+        $this->agent->memories()->create([
+            'agent_id' => $this->agent->id,
+            'created_by' => 'user',
+            'body' => $body,
+        ]);
+
+        $this->memoriaNueva = '';
+        session()->flash('success', __('agents.memory_saved'));
+    }
+
+    public function abrirEdicionMemoria(int $id): void
+    {
+        $this->assertCanManageMemories();
+
+        $memory = $this->agent->memories()->whereKey($id)->first();
+        if (! $memory) {
+            return;
+        }
+
+        $this->memoriaEditId = $memory->id;
+        $this->memoriaEditBody = (string) $memory->body;
+    }
+
+    public function cancelarEdicionMemoria(): void
+    {
+        $this->memoriaEditId = null;
+        $this->memoriaEditBody = '';
+    }
+
+    public function guardarEdicionMemoria(): void
+    {
+        $this->assertCanManageMemories();
+
+        if ($this->memoriaEditId === null) {
+            return;
+        }
+
+        $body = trim($this->memoriaEditBody);
+        if ($body === '') {
+            $this->addError('memoriaEditBody', __('agents.memory_required'));
+
+            return;
+        }
+
+        $memory = $this->agent->memories()->whereKey($this->memoriaEditId)->first();
+        if (! $memory) {
+            $this->cancelarEdicionMemoria();
+
+            return;
+        }
+
+        $memory->update(['body' => $body]);
+        $this->cancelarEdicionMemoria();
+        session()->flash('success', __('agents.memory_saved'));
+    }
+
+    public function borrarMemoria(int $id): void
+    {
+        $this->assertCanManageMemories();
+
+        $memory = $this->agent->memories()->whereKey($id)->first();
+        if (! $memory) {
+            return;
+        }
+
+        $memory->delete();
+        if ($this->memoriaEditId === $id) {
+            $this->cancelarEdicionMemoria();
+        }
+        session()->flash('success', __('agents.memory_deleted'));
+    }
+
     public function render(): View
     {
         $user = Auth::user();
@@ -351,6 +470,7 @@ class Settings extends Component
         return view('livewire.agents.settings', [
             'models' => $models,
             'fsMounts' => $fsMounts,
+            'memorias' => $this->memorias(),
         ]);
     }
 }

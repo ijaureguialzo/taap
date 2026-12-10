@@ -104,6 +104,24 @@ class Agent extends Model
     }
 
     /**
+     * @return HasMany<AgentMemory, $this>
+     */
+    public function memories(): HasMany
+    {
+        return $this->hasMany(AgentMemory::class);
+    }
+
+    /**
+     * Síntesis entre turnos vigente (agent-memory-and-communication D4).
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne<AgentMemorySynthesis, $this>
+     */
+    public function synthesis(): HasOne
+    {
+        return $this->hasOne(AgentMemorySynthesis::class);
+    }
+
+    /**
      * @return HasMany<AgentEvent, $this>
      */
     public function events(): HasMany

@@ -53,6 +53,60 @@
         </div>
     </div>
 
+    {{-- Memoria (agent-memory-and-communication 2.1) --}}
+    <div class="card mb-4">
+        <div class="card-header"><x-icon name="bookmarks" class="me-1" />{{ __('agents.memory_title') }}</div>
+        <div class="card-body">
+            <div class="d-flex gap-2 mb-3">
+                <input type="text" wire:model.live.debounce.300ms="memoriaBusqueda"
+                       class="form-control form-control-sm flex-grow-1"
+                       placeholder="{{ __('agents.memory_search_ph') }}">
+                <button class="btn btn-outline-secondary btn-sm" wire:click="crearMemoria"><x-icon name="plus-lg" class="me-1" />{{ __('agents.memory_add') }}</button>
+            </div>
+            <div class="mb-2">
+                <textarea wire:model="memoriaNueva" rows="2" class="form-control form-control-sm"
+                          placeholder="{{ __('agents.memory_new_ph') }}"></textarea>
+            </div>
+            @if ($memorias->isEmpty())
+                <p class="text-muted small mb-2">{{ trim($memoriaBusqueda) === '' ? __('agents.memory_empty') : __('agents.memory_no_results') }}</p>
+            @else
+                <ul class="list-unstyled mb-0">
+                    @foreach ($memorias as $m)
+                        <li class="border-bottom py-2" data-memory-id="{{ $m->id }}">
+                            @if ($memoriaEditId === $m->id)
+                                <textarea wire:model="memoriaEditBody" rows="2" class="form-control form-control-sm mb-2"></textarea>
+                                @error('memoriaEditBody')
+                                    <small class="text-danger d-block">{{ $message }}</small>
+                                @enderror
+                                <div class="d-flex gap-2 align-items-center">
+                                    <button class="btn btn-primary btn-sm" wire:click="guardarEdicionMemoria"><x-icon name="check-lg" class="me-1" />{{ __('actions.save') }}</button>
+                                    <button class="btn btn-outline-secondary btn-sm" wire:click="cancelarEdicionMemoria">{{ __('actions.cancel') }}</button>
+                                </div>
+                            @else
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="flex-grow-1">
+                                        <p class="mb-1 small">{{ $m->body }}</p>
+                                        <small class="text-muted">
+                                            <span class="badge text-bg-secondary">{{ $m->created_by === 'agent' ? __('agents.memory_agent') : __('agents.memory_user') }}</span>
+                                            {{ $m->created_at?->diffForHumans() }}
+                                        </small>
+                                    </div>
+                                    <div class="d-flex gap-1 flex-shrink-0">
+                                        <button class="btn btn-outline-secondary btn-sm" wire:click="abrirEdicionMemoria({{ $m->id }})"><x-icon name="pencil" class="me-1" />{{ __('actions.edit') }}</button>
+                                        <button class="btn btn-outline-danger btn-sm" wire:click="borrarMemoria({{ $m->id }})"
+                                                data-confirm="{{ __('agents.memory_delete_confirm') }}">
+                                            <x-icon name="trash3" label="{{ __('agents.memory_delete') }}" />
+                                        </button>
+                                    </div>
+                                </div>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
+    </div>
+
     {{-- Carpetas del FS compartido (shared-filesystem 7.1) --}}
     <div class="card mb-4">
         <div class="card-header"><x-icon name="folder2" class="me-1" />{{ __('agents.fs_folders') }}</div>
