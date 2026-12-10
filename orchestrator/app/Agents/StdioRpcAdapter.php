@@ -86,6 +86,14 @@ abstract class StdioRpcAdapter implements AgentRuntimeAdapter
 
         $this->detach($agent);
 
+        // Sin contenedor registrado no hay IPC que establecer (mismo camino
+        // que "el contenedor no esta vivo"): el agente se marca offline.
+        if ($agent->container_name === null) {
+            $agent->forceFill(['status' => AgentStatus::Offline])->save();
+
+            return;
+        }
+
         if ($this->docker->status($agent->container_name) !== 'running') {
             $agent->forceFill(['status' => AgentStatus::Offline])->save();
 
@@ -365,7 +373,11 @@ abstract class StdioRpcAdapter implements AgentRuntimeAdapter
 
     public function status(Agent $agent): AgentStatus
     {
-        $state = $this->docker->status($agent->container_name);
+        // Sin contenedor registrado no hay estado que consultar (mismo
+        // camino offline que un contenedor muerto).
+        $state = $agent->container_name !== null
+            ? $this->docker->status($agent->container_name)
+            : null;
 
         return match ($state) {
             'running' => $agent->status === AgentStatus::Starting ? AgentStatus::Idle : ($agent->status->isRunning() ? $agent->status : AgentStatus::Idle),

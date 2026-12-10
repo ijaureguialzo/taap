@@ -399,8 +399,9 @@ class OpenCodeAdapter extends StdioRpcAdapter
         // compartido y re-adjuntaba en bucle. La viabilidad se comprueba
         // ligera: contenedor vivo + area IPC (las llamadas HTTP no
         // dependen del lector).
-        if ($this->docker->status($agent->container_name) !== 'running') {
-            throw new \RuntimeException('El agente no está disponible ('.$agent->container_name.')');
+        if ($agent->container_name === null
+            || $this->docker->status($agent->container_name) !== 'running') {
+            throw new \RuntimeException('El agente no está disponible ('.($agent->container_name ?? 'sin contenedor').')');
         }
         if (! is_dir($this->docker->rpcDir($agent->id))) {
             throw new \RuntimeException('No hay area RPC para el agente');
@@ -547,7 +548,9 @@ class OpenCodeAdapter extends StdioRpcAdapter
 
     public function status(Agent $agent): AgentStatus
     {
-        $state = $this->docker->status($agent->container_name);
+        $state = $agent->container_name !== null
+            ? $this->docker->status($agent->container_name)
+            : null;
 
         if ($state !== 'running') {
             return match ($state) {

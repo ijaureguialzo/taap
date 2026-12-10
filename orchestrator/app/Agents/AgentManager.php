@@ -449,9 +449,11 @@ class AgentManager
             $state = $container['state'] ?? null;
 
             if ($agent->status === AgentStatus::Stopped) {
-                // El usuario lo detuvo: el contenedor debe estar parado/borrado
-                if ($state === 'running') {
-                    $this->docker->stop($agent->container_name);
+                // El usuario lo detuvo: el contenedor debe estar parado/borrado.
+                // El nombre del contenedor gestionado manda (el DB puede no
+                // tenerlo si el agente nunca llegó a provisionarse).
+                if ($state === 'running' && $container !== null) {
+                    $this->docker->stop($container['name']);
                     $agent->save();
                 }
 
@@ -475,7 +477,7 @@ class AgentManager
                 // Fuera de policy: re-arrancar si tiene que estar vivo
                 if ($agent->auto_restart) {
                     try {
-                        $this->docker->start($agent->container_name);
+                        $this->docker->start($container['name']);
                         $agent->status = AgentStatus::Starting;
                     } catch (DockerException $e) {
                         $agent->status = AgentStatus::Error;
@@ -493,7 +495,7 @@ class AgentManager
                 // colision de IP en el arranque): misma politica que un crash.
                 if ($agent->auto_restart) {
                     try {
-                        $this->docker->start($agent->container_name);
+                        $this->docker->start($container['name']);
                         $agent->status = AgentStatus::Starting;
                     } catch (DockerException $e) {
                         $agent->status = AgentStatus::Error;

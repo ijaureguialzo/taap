@@ -87,6 +87,27 @@ class TaapBridgeCommand extends Command
             '--queue=default', '--sleep=1', '--tries=2',
         ]);
 
+        // Si el bridge revienta (una excepcion sin reintentos, p. ej. un
+        // estado roto de la BD), el finally apaga los coprocesos: sin esto,
+        // cada crash dejaba dos workers de cola huerfanos (fuga de
+        // conexiones a Postgres -> "too many clients" -> /up 500 -> unhealthy).
+        try {
+            $this->loop($manager, $adapters, $sink);
+
+            $this->info('TaapBridge: cierre limpio');
+        } finally {
+            $this->shutdown();
+        }
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Bucle principal del bridge: sondeo de sesiones, workers de cola,
+     * estado y reconciliacion.
+     */
+    protected function loop(AgentManager $manager, RuntimeAdapters $adapters, EventSink $sink): void
+    {
         $lastStatus = time();
         $lastReconcile = time();
         $lastRecovery = time();
@@ -226,23 +247,41 @@ class TaapBridgeCommand extends Command
             // Pausa minima para no pegarse al 100% de CPU
             usleep(100_000);
         }
+    }
 
-        $this->info('TaapBridge: cierre limpio');
-        $this->workerBridge?->stop(5);
-        $this->workerDefault?->stop(5);
+    /**
+     * Apaga los coprocesos del bridge (workers de cola) y los lectores/
+     * escritores de cada sesión. En un crash el finally la invoca tambien:
+     * nunca debe enmascarar la excepción original ni dejar huérfanos.
+     */
+    protected function shutdown(): void
+    {
+        try {
+            $this->workerBridge?->stop(5);
+        } catch (\Throwable) {
+        }
+        try {
+            $this->workerDefault?->stop(5);
+        } catch (\Throwable) {
+        }
+
         foreach ($this->sessions as $session) {
-            $session['adapter']->detach($session['agent']);
+            try {
+                $session['adapter']->detach($session['agent']);
+            } catch (\Throwable) {
+            }
         }
 
         // Barrido final: no dejar bucles writer/lector huérfanos
         foreach ($this->sessions as $id => $session) {
-            $dir = $session['dir'] ?? app(DockerClient::class)->rpcDir($id);
-            $name = $session['agent']->container_name ?? null;
-            app(DockerClient::class)->killCoprocess($dir, 'reader', $name);
-            app(DockerClient::class)->killCoprocess($dir, 'writer', $name);
+            try {
+                $dir = $session['dir'] ?? app(DockerClient::class)->rpcDir($id);
+                $name = $session['agent']->container_name ?? null;
+                app(DockerClient::class)->killCoprocess($dir, 'reader', $name);
+                app(DockerClient::class)->killCoprocess($dir, 'writer', $name);
+            } catch (\Throwable) {
+            }
         }
-
-        return self::SUCCESS;
     }
 
     /**
@@ -276,6 +315,13 @@ class TaapBridgeCommand extends Command
 
     protected function dockerState(Agent $agent): ?string
     {
+        // Un agente creado y nunca provisionado (p. ej. un fallo de
+        // provisioning) no tiene contenedor: no existe un "estado" que
+        // consultar (un null aqui crasheaba el bridge en cada bucle).
+        if ($agent->container_name === null) {
+            return null;
+        }
+
         return app(DockerClient::class)->status($agent->container_name);
     }
 

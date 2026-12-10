@@ -304,7 +304,9 @@ class HermesAdapter implements AgentRuntimeAdapter
 
     public function status(Agent $agent): AgentStatus
     {
-        $state = $this->docker->status($agent->container_name);
+        $state = $agent->container_name !== null
+            ? $this->docker->status($agent->container_name)
+            : null;
         if ($state !== 'running') {
             return AgentStatus::Offline;
         }

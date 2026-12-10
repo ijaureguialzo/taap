@@ -1,0 +1,7 @@
+# El build no necesita estos directorios (se instalan en la imagen):
+#  - vendor/ y node_modules/ lo crea composer/npm dentro del Dockerfile
+#  - storage/logs/ es runtime (logs), no artefacto del build
+.git
+orchestrator/vendor/
+orchestrator/node_modules/
+orchestrator/storage/logs/*
