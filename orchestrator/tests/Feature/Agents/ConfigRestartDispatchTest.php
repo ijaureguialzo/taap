@@ -69,15 +69,20 @@ class ConfigRestartDispatchTest extends TestCase
         ], $overrides));
     }
 
-    /* ------- web ------- */
+    /* ------- web (panel simple + vista avanzada) ------- */
 
     public function test_web_sites_only_change_does_not_dispatch_restart(): void
     {
+        // Los sitios viven en la vista avanzada (el panel simple solo tiene
+        // modelo/prompt/Internet): un cambio de sitios reconfigura egress sin
+        // reiniciar.
         Queue::fake();
 
         $agent = $this->agent();
 
-        Livewire::test(\App\Livewire\Agents\Detail::class, ['agent' => $agent])
+        Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $agent])
+            ->set('internet_enabled', true)
+            ->set('allowed_sites_text', 'example.com')
             ->call('saveConfig');
 
         Queue::assertNotPushed(BridgeApplyConfig::class);
@@ -98,11 +103,12 @@ class ConfigRestartDispatchTest extends TestCase
 
     public function test_web_auto_restart_change_dispatches_restart(): void
     {
+        // El auto-restart vive en la vista avanzada.
         Queue::fake();
 
         $agent = $this->agent();
 
-        Livewire::test(\App\Livewire\Agents\Detail::class, ['agent' => $agent])
+        Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $agent])
             ->set('auto_restart', false)
             ->call('saveConfig');
 

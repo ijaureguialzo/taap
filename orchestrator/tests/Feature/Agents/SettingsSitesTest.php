@@ -6,7 +6,7 @@ use App\Agents\AgentManager;
 use App\Agents\EgressSync;
 use App\Enums\AgentRuntime;
 use App\Enums\AgentStatus;
-use App\Livewire\Agents\Detail;
+use App\Livewire\Agents\Settings;
 use App\Models\Agent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,7 +22,7 @@ use Tests\TestCase;
  * la API, reconfigura egress sin recrear el contenedor, y auditoría
  * agent.sites.changed para admins (misma transacción).
  */
-class DetailAllowedSitesTest extends TestCase
+class SettingsSitesTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -72,7 +72,7 @@ class DetailAllowedSitesTest extends TestCase
         }
         $this->app->instance(EgressSync::class, $this->egressMock);
 
-        return Livewire::test(Detail::class, ['agent' => $agent ?? $this->agent]);
+        return Livewire::test(Settings::class, ['agent' => $agent ?? $this->agent]);
     }
 
     /** Etiqueta <textarea> de sitios permitidos (sin el binding x-bind). */

@@ -6,7 +6,7 @@ use App\Agents\AgentManager;
 use App\Enums\AgentRuntime;
 use App\Enums\AgentStatus;
 use App\Enums\FsMountMode;
-use App\Livewire\Agents\Detail;
+use App\Livewire\Agents\Settings;
 use App\Models\Agent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,13 +16,13 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Tests\TestCase;
 
 /**
- * Carpetas del FS compartido en el detalle del agente (shared-filesystem
- * 7.1): el propietario navega desde su home (y no puede salirse de ella);
- * el admin desde la raiz del arbol (paths ajenos se marcan "externa").
- * Guardar crea/actualiza `agent_fs_mounts` y el cambio dispara el flujo 6.5
- * (restart) con su aviso; la sesion se conserva.
+ * Carpetas del FS compartido en la vista avanzada del agente (shared-
+ * filesystem 7.1): el propietario navega desde su home (y no puede salirse
+ * de ella); el admin desde la raiz del arbol (paths ajenos se marcan
+ * "externa"). Guardar crea/actualiza `agent_fs_mounts` y el cambio dispara
+ * el flujo 6.5 (restart) con su aviso; la sesion se conserva.
  */
-class DetailFsTest extends TestCase
+class SettingsFsTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -97,13 +97,13 @@ class DetailFsTest extends TestCase
     public function test_owner_picker_starts_at_home_and_admin_at_root(): void
     {
         $this->actingAs($this->ana);
-        Livewire::test(Detail::class, ['agent' => $this->agent])
+        Livewire::test(Settings::class, ['agent' => $this->agent])
             ->assertSee('proyectos')
             ->assertSee('informes')
             ->assertDontSee('suyo');
 
         $this->actingAs($this->admin);
-        $html = Livewire::test(Detail::class, ['agent' => $this->agent])->html();
+        $html = Livewire::test(Settings::class, ['agent' => $this->agent])->html();
 
         $this->assertStringContainsString('ana', $html, 'el admin ve las homes desde la raiz');
         $this->assertStringContainsString('carlos', $html);
@@ -112,7 +112,7 @@ class DetailFsTest extends TestCase
     public function test_owner_cannot_add_path_outside_home(): void
     {
         $this->actingAs($this->ana);
-        Livewire::test(Detail::class, ['agent' => $this->agent])
+        Livewire::test(Settings::class, ['agent' => $this->agent])
             ->set('newFsPath', '../carlos/datos')
             ->set('newFsMode', FsMountMode::ReadOnly->value)
             ->call('addFsMount')
@@ -127,7 +127,7 @@ class DetailFsTest extends TestCase
         $manager->expects($this->once())->method('restart');
 
         $this->actingAs($this->ana);
-        Livewire::test(Detail::class, ['agent' => $this->agent])
+        Livewire::test(Settings::class, ['agent' => $this->agent])
             ->set('newFsPath', 'proyectos')
             ->set('newFsMode', FsMountMode::ReadWrite->value)
             ->call('addFsMount')
@@ -147,7 +147,7 @@ class DetailFsTest extends TestCase
         $manager->expects($this->once())->method('restart');
 
         $this->actingAs($this->admin);
-        $test = Livewire::test(Detail::class, ['agent' => $this->agent])
+        $test = Livewire::test(Settings::class, ['agent' => $this->agent])
             ->set('newFsPath', '/carlos/datos')
             ->set('newFsMode', FsMountMode::ReadOnly->value)
             ->call('addFsMount')
@@ -166,7 +166,7 @@ class DetailFsTest extends TestCase
         $manager->expects($this->once())->method('restart');
 
         $this->actingAs($this->ana);
-        Livewire::test(Detail::class, ['agent' => $this->agent])
+        Livewire::test(Settings::class, ['agent' => $this->agent])
             ->call('updateFsMode', (string) $mount->id, FsMountMode::ReadOnly->value)
             ->assertSee('Solo lectura');
 
@@ -182,7 +182,7 @@ class DetailFsTest extends TestCase
         $manager->expects($this->once())->method('restart');
 
         $this->actingAs($this->ana);
-        Livewire::test(Detail::class, ['agent' => $this->agent])
+        Livewire::test(Settings::class, ['agent' => $this->agent])
             ->call('removeFsMount', (string) $mount->id)
             ->assertSee('Este agente no tiene carpetas');
 
@@ -196,14 +196,14 @@ class DetailFsTest extends TestCase
 
         // Propietaria: relativo a su home (la externa conserva ruta completa).
         $this->actingAs($this->ana);
-        $html = Livewire::test(Detail::class, ['agent' => $this->agent])->html();
+        $html = Livewire::test(Settings::class, ['agent' => $this->agent])->html();
         $this->assertStringContainsString('/proyectos', $html);
         $this->assertStringContainsString('/carlos/datos', $html);
         $this->assertStringNotContainsString('/fs/', $html);
 
         // Admin: relativo a la raiz fisica.
         $this->actingAs($this->admin);
-        $html = Livewire::test(Detail::class, ['agent' => $this->agent])->html();
+        $html = Livewire::test(Settings::class, ['agent' => $this->agent])->html();
         $this->assertStringContainsString('/ana/proyectos', $html);
         $this->assertStringContainsString('/carlos/datos', $html);
         $this->assertStringNotContainsString('/fs/', $html);
@@ -214,7 +214,7 @@ class DetailFsTest extends TestCase
         $this->agent->fsMounts()->create(['path' => '/ana', 'mode' => FsMountMode::ReadWrite->value]);
 
         $this->actingAs($this->ana);
-        $html = Livewire::test(Detail::class, ['agent' => $this->agent])->html();
+        $html = Livewire::test(Settings::class, ['agent' => $this->agent])->html();
         $this->assertStringContainsString('break-all">/<', $html, 'la home del propietario se muestra como /');
     }
 
@@ -222,7 +222,7 @@ class DetailFsTest extends TestCase
     {
         $this->actingAs($this->ana);
 
-        $component = Livewire::test(Detail::class, ['agent' => $this->agent]);
+        $component = Livewire::test(Settings::class, ['agent' => $this->agent]);
 
         $names = array_column($component->fsEntries, 'name');
         $this->assertContains('proyectos', $names);
@@ -237,7 +237,7 @@ class DetailFsTest extends TestCase
         $stranger = User::factory()->create(['fs_slug' => 'extra']);
 
         $this->actingAs($stranger);
-        Livewire::test(Detail::class, ['agent' => $this->agent])
+        Livewire::test(Settings::class, ['agent' => $this->agent])
             ->assertStatus(404, 'no es ni admin ni propietario');
     }
 }
