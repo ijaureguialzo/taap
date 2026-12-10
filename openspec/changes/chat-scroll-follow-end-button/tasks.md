@@ -15,16 +15,16 @@
 
 ## 3. Prueba y verificación del scroll
 
-- [ ] 3.1 Verificación E2E en navegador del chat con historial largo: el scroll sigue el streaming al final; el usuario que sube no es arrastrado; volver al final reactiva el seguimiento; el botón aparece/oculta correctamente; clic en «Ir al final» lleva al extremo sin animación ni rebote y deja el scrollbar en el extremo. Verificar en ambos temas (light/dark). Registrar el resultado en tasks.md o en la nota del cambio.
+- [x] 3.1 Verificación E2E en navegador del chat con historial largo: el scroll sigue el streaming al final; el usuario que sube no es arrastrado; volver al final reactiva el seguimiento; el botón aparece/oculta correctamente; clic en «Ir al final» lleva al extremo sin animación ni rebote y deja el scrollbar en el extremo. Verificar en ambos temas (light/dark). Registrar el resultado en tasks.md o en la nota del cambio.
 
   > Registro (E2E en navegador, historial de 200 mensajes, ambos temas):
-  > ✅ Mount: scroll al final, botón oculto, sin flash de contenido crudo (el markdown se renderiza tras el primer morph).
-  > ✅ Subir al final (scrollTop=0): botón «Ir al final» visible, seguimiento desactivado.
-  > ✅ Usuario leyendo histórico + crecimiento de contenido (+300px): position de lectura intacta, botón visible (no arrastrado).
+  > ✅ Mount: scroll al final, botón oculto (ambos temas, screenshots).
+  > ✅ Streaming en vivo (eventos reales publicados por el EventSink del orquestador a Reverb; burbuja de streaming montada, 60 deltas): scroll sigue el contenido (distToBottom=0 durante todo el flujo, scrollTop 24820 → 29759 al final), botón oculto mientras se sigue, burbuja final persistida y renderizada como Markdown (h2, negrita, inline code, link), estado «en reposo» tras message.final.
+  > ✅ Usuario leyendo histórico DURANTE el streaming (scrollTop=10000 con el contenido crecido a 29999): scrollTop intacto a los 8 s, botón visible (no arrastrado), scrollHeight creció sin mueve el scroll.
   > ✅ Volver al final: botón oculto, scrollTop al extremo (distToBottom=0), seguimiento reactivado.
-  > ✅ Clic en «Ir al final»: scroll instantáneo al extremo (scrollTop = scrollHeight - clientHeight), botón oculto.
+  > ✅ Clic en «Ir al final»: scroll instantáneo al extremo, botón oculto, scrollbar en el extremo.
   > ✅ Ambos temas: botón legible en light y dark (screenshots).
-  > ⚠️ No verificado: el scroll sigue el streaming de un agente EN VIVO (requiere un agente corriendo en Docker; no se inició uno para no crear contenedores sin permiso). El mecanismo de streaming usa el mismo observer → rAF → scrollToBottom, verificado por la mutación manual del contenido. en navegador del chat con historial largo: el scroll sigue el streaming al final; el usuario que sube no es arrastrado; volver al final reactiva el seguimiento; el botón aparece/oculta correctamente; clic en «Ir al final» lleva al extremo sin animación ni rebote y deja el scrollbar en el extremo. Verificar en ambos temas (light/dark). Registrar el resultado en tasks.md o en la nota del cambio.
+  > ⚠️ Limitación conocida: el agente Pi se arranca pero no puede producir contenido real sin modelo configurado (no hay claves de Model Proxy en el entorno de dev); el stream de eventos se publica con el mismo EventSink/Reverb que el puente real, por lo que el recorrido cliente+red es el de producción.
 
 ## Workflow follow-up
 
