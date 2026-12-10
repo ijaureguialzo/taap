@@ -10,8 +10,8 @@
 
 ## 2. Fix `renderMarkdownInto` y i18n
 
-- [ ] 2.1 En `orchestrator/resources/js/app.js`: `renderMarkdownInto` lee `textContent` como fuente de verdad (no `data-raw`), idempotente contra `md-ready`+`data-raw` con ese `raw`, y setea `data-raw` antes de inyectar HTML. Verificar por lectura que el streaming (`renderStream`) y el render fresco de mensajes/`afterMorph` usan este contrato; `npm run build` en verde.
-- [ ] 2.2 Nuevas claves `chat.go_to_end` en `orchestrator/lang/es/chat.php`, `en/chat.php` y `eu/chat.php` (ES: "Ir al final", EN: "Go to end", EU: "Amaierara jo" o equivalencia natural). Verificar que las tres traducciones renderizan y que `aria-label`/etiqueta usan la clave cargada por el locale activo (`php artisan tinker` o re-render en navegador).
+- [x] 2.1 En `orchestrator/resources/js/app.js`: `renderMarkdownInto` lee `textContent` como fuente de verdad (no `data-raw`), idempotente contra `md-ready`+`data-raw` con ese `raw`, y setea `data-raw` antes de inyectar HTML. Verificar por lectura que el streaming (`renderStream`) y el render fresco de mensajes/`afterMorph` usan este contrato; `npm run build` en verde.
+- [x] 2.2 Nuevas claves `chat.go_to_end` en `orchestrator/lang/es/chat.php`, `en/chat.php` y `eu/chat.php` (ES: "Ir al final", EN: "Go to end", EU: "Amaierara jo" o equivalencia natural). Verificar que las tres traducciones renderizan y que `aria-label`/etiqueta usan la clave cargada por el locale activo (`php artisan tinker` o re-render en navegador).
 
 ## 3. Prueba y verificación del scroll
 

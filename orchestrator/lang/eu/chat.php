@@ -25,4 +25,5 @@ return [
     'search_empty' => 'Emaitzarik ez.',
     'export_md' => 'MD esportatu',
     'export_json' => 'JSON esportatu',
+    'go_to_end' => 'Amaierara jo',
 ];

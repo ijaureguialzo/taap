@@ -246,13 +246,12 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     }
 });
 function renderMarkdownInto(el) {
-    // Idempotente: el texto fuente viaja en data-raw (el morph repinta el
-    // nodo con el texto del servidor y se re-renderiza una sola vez).
-    const raw = el.hasAttribute('data-raw')
-        ? el.getAttribute('data-raw')
-        : (el.textContent || '');
-    if (el.hasAttribute('data-raw') && el.classList.contains('md-ready')
-        && el.getAttribute('data-raw') === raw) {
+    // Fuentes de verdad: el texto actual del nodo (textContent). data-raw
+    // es SOLO la marca de idempotencia (lo ya renderizado); puede quedar
+    // desactualizado si el morph repinta el nodo con texto distinto — por
+    // eso nunca se lee para el contenido.
+    const raw = el.textContent || '';
+    if (el.classList.contains('md-ready') && el.getAttribute('data-raw') === raw) {
         return; // sin cambio desde el ultimo render
     }
     el.setAttribute('data-raw', raw);

@@ -25,4 +25,5 @@ return [
     'search_empty' => 'No results.',
     'export_md' => 'Export MD',
     'export_json' => 'Export JSON',
+    'go_to_end' => 'Go to end',
 ];
