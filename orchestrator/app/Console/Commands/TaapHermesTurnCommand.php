@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Agents\HermesAdapter;
+use App\Agents\MemoryContextBuilder;
 use App\Enums\AgentStatus;
 use App\Models\Agent;
 use Illuminate\Console\Command;
@@ -41,7 +42,9 @@ class TaapHermesTurnCommand extends Command
             $agent->refresh();
         }
 
-        $adapter->sendUserMessage($agent, $message->content, $message->user_id);
+        $content = app(MemoryContextBuilder::class)->wrap($agent, $message->content);
+
+        $adapter->sendUserMessage($agent, $content, $message->user_id);
 
         return self::SUCCESS;
     }

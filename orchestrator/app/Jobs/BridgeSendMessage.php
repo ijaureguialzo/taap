@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Agents\AgentEvent;
+use App\Agents\MemoryContextBuilder;
 use App\Agents\EventSink;
 use App\Agents\RuntimeAdapters;
 use App\Models\Agent;
@@ -37,7 +38,9 @@ class BridgeSendMessage implements ShouldQueue
         }
 
         try {
-            $adapters->for($agent)->writeMessage($agent, $this->content, $this->userId);
+            $content = app(MemoryContextBuilder::class)->wrap($agent, $this->content);
+
+            $adapters->for($agent)->writeMessage($agent, $content, $this->userId);
         } catch (\Throwable $e) {
             $sink->dispatch($agent, AgentEvent::error('No se pudo entregar el mensaje: '.$e->getMessage()));
             $sink->dispatch($agent, AgentEvent::statusChange('error'));
