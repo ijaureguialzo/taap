@@ -32,8 +32,9 @@
     @endif
 
     {{-- Historial + streaming --}}
-    <div class="chat-scroll overflow-auto border rounded-2 p-3 bg-body mb-3" id="chat-box"
-         style="flex-grow: 1">
+    <div class="chat-box-wrap">
+        <div class="chat-scroll overflow-auto border rounded-2 p-3 bg-body mb-3" id="chat-box"
+             style="flex-grow: 1">
         @if (count($history) === 0 && $streaming === null)
             <div class="text-center text-muted py-5">{{ __('chat.empty') }}</div>
         @endif
@@ -43,7 +44,7 @@
                 <div class="d-flex justify-content-end mb-3" id="msg-{{ $msg['id'] }}">
                     <div class="bubble bubble-user">
                         <div class="small mb-1">{{ __('chat.you') }} · <time wire:ignore class="chat-time" data-time="{{ $msg['at'] }}">{{ $msg['at'] }}</time></div>
-                        <div class="message-content md-target">{{ $msg['content'] }}</div>
+                        <div class="message-content md-target" wire:ignore>{{ $msg['content'] }}</div>
                     </div>
                 </div>
             @else
@@ -70,7 +71,7 @@
                             </details>
                         @endif
 
-                        <div class="message-content md-target">{{ $msg['content'] }}</div>
+                        <div class="message-content md-target" wire:ignore>{{ $msg['content'] }}</div>
 
                         @if (count($acts) > 0)
                             <details class="msg-activity mt-2">
@@ -152,6 +153,11 @@
                 </div>
             </div>
         @endif
+        </div>
+        <button id="chat-to-end" class="chat-to-end" type="button" aria-label="{{ __('chat.go_to_end') }}" hidden wire:ignore>
+            <i class="bi bi-chevron-double-down" aria-hidden="true"></i>
+            {{ __('chat.go_to_end') }}
+        </button>
     </div>
 
     {{-- Indicador de actividad de herramientas --}}
@@ -366,27 +372,54 @@
                 }
             };
 
-            // ── 5.1 scroll: pin si estaba cerca del final ──────────────
-            // Antes de cada morph se registra nearBottom (<80 px); al
-            // terminar (morphed/island.morphed) se re-ancha el observer
-            // (el morph sustituye nodos) y se fija abajo SOLO si nearBottom.
-            // El observer conserva la guarda: no arrastra a quien ha subido.
-            let pinned = true;
+            // ── 5.1 scroll: seguimiento explícito «followLive» ──────────
+            // Estado explícito (chat-scroll-follow-end-button D1/D2/D3):
+            // SOLO cambia por eventos de usuario o acciones del sistema
+            // (mount/envío), nunca por re-medición en cada morph. Un único
+            // punto de fijación (scrollToBottom/maybeScrollToBottom, rAF
+            // throttled), sin behavior:'smooth'. «Al final» exige ≤2 px.
+            let followLive = true;
+            let rafId = null;
             const chatBox = () => document.querySelector('#chat-box');
-            const isNearBottom = () => {
+            const atEnd = () => {
                 const box = chatBox();
                 if (!box) return true;
-                return (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
+                return (box.scrollHeight - box.scrollTop - box.clientHeight) <= 2;
+            };
+            const scrollToBottom = () => {
+                const box = chatBox();
+                if (box) box.scrollTop = box.scrollHeight;
+            };
+            const maybeScrollToBottom = () => {
+                if (!followLive) return;
+                if (rafId !== null) return;
+                rafId = requestAnimationFrame(() => {
+                    rafId = null;
+                    if (!followLive) return;
+                    const box = chatBox();
+                    if (box) box.scrollTop = box.scrollHeight;
+                });
+            };
+            const updateButton = () => {
+                const btn = document.querySelector('#chat-to-end');
+                if (!btn) return;
+                btn.hidden = followLive;
             };
             let autoScrollObserver = null;
             let observedBox = null;
+            let scrollListener = null;
             const attachAutoScroll = () => {
                 const box = chatBox();
                 if (!box || box === observedBox) return;
                 if (autoScrollObserver) autoScrollObserver.disconnect();
+                if (scrollListener && observedBox) observedBox.removeEventListener('scroll', scrollListener);
+                scrollListener = () => {
+                    followLive = atEnd();
+                    updateButton();
+                };
+                box.addEventListener('scroll', scrollListener, { passive: true });
                 autoScrollObserver = new MutationObserver(() => {
-                    // Guarda nearBottom: solo fija si el lector sigue al final.
-                    if (isNearBottom()) box.scrollTop = box.scrollHeight;
+                    maybeScrollToBottom();
                 });
                 autoScrollObserver.observe(box, { childList: true, subtree: true, characterData: true });
                 observedBox = box;
@@ -510,17 +543,17 @@
                             if (!input) return;
                             input.value = '';
                             input.focus();
-                            if (pinned) {
-                                const box = chatBox();
-                                if (box) box.scrollTop = box.scrollHeight;
-                            }
+                            // Envío/sistema: re-hacer el seguimiento y al final (D1).
+                            followLive = true;
+                            updateButton();
+                            scrollToBottom();
                             refreshSend();
                         });
                     }
 
-                    // 3) Autodesplazamiento: observer con guarda nearBottom
-                    //    (5.1). Sin el re-ancrado por setInterval de 30 s:
-                    //    el morphed/island.morphed re-ancla (abajo).
+                    // 3) Autodesplazamiento: observer re-anclado (el morph
+                    //    sustituye nodos); los scroll listeners/observers
+                    //    viven en la caja actual (5.1).
                     attachAutoScroll();
 
                     // 4) Estado del botón y envío (Enter/click) por
@@ -591,23 +624,28 @@
                         if (t.closest && !t.closest('.agent-chat[data-agent-id="' + agentId + '"]')) return;
                         doSend();
                     });
+                    // Botón «Ir al final»: delegación en document (el nodo
+                    // puede ser sustituido por el morph; el listener no vive
+                    // en el nodo original). Cambiar a followLive y fijar abajo.
+                    document.addEventListener('click', (e) => {
+                        const btn = e.target && e.target.closest ? e.target.closest('#chat-to-end') : null;
+                        if (!btn) return;
+                        if (!btn.closest('.agent-chat[data-agent-id="' + agentId + '"]')) return;
+                        followLive = true;
+                        scrollToBottom();
+                        updateButton();
+                    });
 
-                    // 5) Hooks de morph (5.1/5.2/5.3): nearBottom ANTES de
-                    //    parchear; tras el morph, re-ancar el observer y
-                    //    fijar solo si estaba al final; re-formatear horas;
-                    //    re-renderizar markdown de lo nuevo.
+                    // 5) Hooks de morph (5.1/5.2/5.3): tras el morph,
+                    //    re-ancar el observer/listeners y fijar abajo SOLO si
+                    //    followLive; re-formatear horas; re-renderizar markdown
+                    //    de los nodos nuevos (los existentes van ignorados).
                     if (window.Livewire && typeof window.Livewire.hook === 'function') {
                         const touchesOurChat = (el) => {
                             if (!el || el.nodeType !== 1) return false;
                             const sel = '.agent-chat[data-agent-id="' + agentId + '"]';
                             return el.matches(sel) || (el.querySelector ? !!el.querySelector(sel) : false);
                         };
-
-                        window.Livewire.hook('morph', (arg) => {
-                            // «morph» dispara ANTES de modificar el DOM:
-                            // es el punto de registro de nearBottom.
-                            if (touchesOurChat(arg && arg.el)) pinned = isNearBottom();
-                        });
 
                         window.Livewire.hook('morph.updated', (arg) => {
                             const el = arg && arg.el ? arg.el : null;
@@ -621,12 +659,12 @@
                         const afterMorph = (el) => {
                             if (!el || !touchesOurChat(el)) return;
                             attachAutoScroll();
-                            if (pinned) {
-                                const box = chatBox();
-                                if (box) box.scrollTop = box.scrollHeight;
-                            }
+                            maybeScrollToBottom();
+                            updateButton();
                             if (el.matches && el.matches('time.chat-time') || (el.querySelector && el.querySelector('time.chat-time'))) formatTimes(el);
-                            // markdown de mensajes nuevos (5.3)
+                            // markdown de mensajes NUEVOS (5.3): los existentes
+                            // conservan md-ready/data-raw (wire:ignore); solo
+                            // los nodos sin md-ready se pintan.
                             document.querySelectorAll('.md-target:not(.md-ready)').forEach((n) => {
                                 if (n.closest('.agent-chat[data-agent-id="' + agentId + '"]')) window.TaapAgents.markdown.render(n);
                             });
@@ -642,11 +680,13 @@
                     }
                     document.addEventListener('livewire:initialized', () => {
                         refreshSend();
-                        pinned = isNearBottom();
                     });
                     refreshSend();
                     formatTimes();
-                    pinned = isNearBottom();
+                    // Mount (D1): seguimiento adherido + al final (1x).
+                    followLive = true;
+                    updateButton();
+                    maybeScrollToBottom();
                     startPolling();
                 } catch (e) {
                     window[FLAG] = false; // permitir retry
