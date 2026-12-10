@@ -365,6 +365,16 @@ class EventSink
             }
         }
 
+        // Canal entre agentes (agent-memory-and-communication D5): al pasar a
+        // reposo, el mensaje pendiente más antiguo se entrega FIFO.
+        if ($status === AgentStatus::Idle) {
+            try {
+                app(\App\Services\ChannelMessageDispatcher::class)->dispatchNext($agent->refresh());
+            } catch (\Throwable $e) {
+                Log::warning('EventSink: fallo entregando mensaje de canal (agente '.$agent->id.'): '.$e->getMessage());
+            }
+        }
+
         // Avisamos el cambio a quien no vio los eventos intermedios
         $this->dispatch(
             $agent->refresh(),

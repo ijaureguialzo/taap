@@ -101,7 +101,11 @@ class ChatService
         }
     }
 
-    protected function spawnHermesTurn(Agent $agent, ?ChatMessage $message, ?string $content = null): void
+    /**
+     * Lanza el coproceso desatendido de un turno Hermes (reutilizable desde
+     * el canal entre agentes).
+     */
+    public function spawnHermesTurn(Agent $agent, ?ChatMessage $message, ?string $content = null): void
     {
         if ($message === null && $content !== null) {
             $message = ChatMessage::create([
