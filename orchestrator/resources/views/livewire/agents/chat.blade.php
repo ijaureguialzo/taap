@@ -254,9 +254,15 @@
             const streamEls = () => {
                 const r = currentRoot();
                 if (!r) return null;
+                const content = r.querySelector('.stream-content');
+                // El esqueleto no esta en el DOM (p. ej. el detalle re-render
+                // o el servidor lo cerro): tratarlo como "sin elementos" para
+                // que appendStream/resetStream no fallen con un null y para
+                // que summonSkeleton() pueda re-crearlo.
+                if (!content) return null;
                 return {
                     thinking: r.querySelector('.stream-thinking'),
-                    content: r.querySelector('.stream-content'),
+                    content,
                     activity: r.querySelector('.stream-activity'),
                     label: r.querySelector('.stream-state-label'),
                 };
@@ -265,7 +271,7 @@
                 const els = streamEls();
                 if (!els) return; // el esqueleto aún no existe: los deltas
                 // quedan en el buffer y se vuelcan cuando aparezca.
-                if (streamBuf.thinking !== '') {
+                if (streamBuf.thinking !== '' && els.thinking) {
                     els.thinking.textContent = streamBuf.thinking;
                     els.thinking.hidden = false;
                 }
@@ -277,7 +283,8 @@
                     if (!streamBuf.mdTimer) {
                         streamBuf.mdTimer = setTimeout(() => {
                             streamBuf.mdTimer = null;
-                            const c = streamEls() && streamEls().content;
+                            const elsMd = streamEls();
+                            const c = elsMd && elsMd.content;
                             if (c) window.TaapAgents.markdown.render(c);
                         }, 100);
                     }
@@ -320,9 +327,11 @@
                 streamBuf.summoned = false;
                 const els = streamEls();
                 if (els) {
-                    els.thinking.textContent = '';
+                    if (els.thinking) {
+                        els.thinking.textContent = '';
+                        els.thinking.hidden = true;
+                    }
                     els.content.textContent = '';
-                    els.thinking.hidden = true;
                     els.content.hidden = true;
                     if (els.activity) els.activity.innerHTML = '';
                 }
@@ -469,9 +478,18 @@
                             } else if (type === 'error') {
                                 pushActivityLine('error', {!! json_encode(__('chat.error')) !!}, activityTruncate(data.message));
                             }
-                            // Todo lo que muta estado del componente
-                            // (incluido run.start que abre/cierra el
-                            // esqueleto) sigue por Livewire.
+                            // Solo los eventos que MUTAN estado del
+                            // componente (run.start abre el esqueleto,
+                            // message.final lo cierra, actividad…)
+                            // necesitan el round-trip a Livewire. Los
+                            // status.change no mutan estado del chat:
+                            // re-renderizar el detalle destruiria el
+                            // esqueleto en streaming en cada evento de
+                            // estado (el badge/botones ya se aplican por
+                            // el JS del detalle).
+                            if (type === 'status.change') {
+                                return;
+                            }
                             const wire = currentWire();
                             if (wire) {
                                 const action = wire.agentEvent(payload);

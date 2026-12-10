@@ -11,16 +11,30 @@
         </div>
         @if ($canManage)
             <div class="d-flex gap-2">
-                {{-- 4.2: los botones gobiernan con el estado EN VIVO
-                     ($status, del canal); el modelo en memoria queda
-                     desfasado hasta la próxima recarga. --}}
-                @if ($status->isRunning())
-                    <button class="btn btn-outline-warning btn-sm" wire:click="lifecycle('stop')"><x-icon name="stop-circle" class="me-1" />{{ __('agents.stop') }}</button>
-                @else
-                    <button class="btn btn-success btn-sm" wire:click="lifecycle('start')"><x-icon name="play-fill" class="me-1" />{{ __('agents.start') }}</button>
-                @endif
-                <button class="btn btn-outline-secondary btn-sm" wire:click="lifecycle('restart')"
-                        @disabled(! $agent->container_name || $status === \App\Enums\AgentStatus::Starting)><x-icon name="arrow-repeat" class="me-1" />{{ __('agents.restart') }}</button>
+                {{-- 4.2: los botones gobiernan con el estado EN VIVO. El
+                     estado en vivo se aplica AQUI (badge + botones) y por
+                     el JS, sin un round-trip de Livewire por evento: el
+                     detalle re-renderizado destruiria el esqueleto de
+                     streaming del chat (ver chat.blade.php). El servidor
+                     mantiene su propio estado para mount/lifecycle. --}}
+                @php $isRunning = $status->isRunning(); @endphp
+                <button class="{{ $isRunning ? 'btn btn-outline-warning btn-sm' : 'btn btn-success btn-sm' }}"
+                        id="agent-lifecycle-btn"
+                        wire:click="lifecycle('{{ $isRunning ? 'stop' : 'start' }}')"
+                        data-running-class="btn btn-outline-warning btn-sm"
+                        data-idle-class="btn btn-success btn-sm"
+                        data-running-icon="stop-circle"
+                        data-idle-icon="play-fill"
+                        data-running-label="{{ __('agents.stop') }}"
+                        data-idle-label="{{ __('agents.start') }}">
+                    <x-icon :name="$isRunning ? 'stop-circle' : 'play-fill'" class="me-1" />{{ $isRunning ? __('agents.stop') : __('agents.start') }}
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" id="agent-restart-btn"
+                        wire:click="lifecycle('restart')"
+                        @disabled(! $agent->container_name || $status === \App\Enums\AgentStatus::Starting)
+                        data-has-container="{{ $agent->container_name ? 'true' : 'false' }}">
+                    <x-icon name="arrow-repeat" class="me-1" />{{ __('agents.restart') }}
+                </button>
             </div>
         @endif
     </div>
@@ -291,7 +305,7 @@
     </div>
 
     <script>
-        // Estado en vivo del badge + confirm de borrado.
+        // Estado en vivo (badge + botones) + confirm de borrado.
         (() => {
             const root = document.querySelector('.agent-detail');
             if (!root) return;
@@ -309,15 +323,28 @@
                 window.TaapAgents && window.Livewire;
             const currentRoot = () =>
                 document.querySelector('.agent-detail[data-agent-id="' + agentId + '"]') || root;
-            // Resuelve la INSTANCIA actual en cada evento. (En Livewire 4
-            // `find()` espera el wire:id como string y devuelve el proxy
-            // `$wire`; capturar la instancia una sola vez dejaba el
-            // listener apuntando a la instancia muerta y los updates
-            // morian en silencio. `root.id` (DOM) esta vacio y `find(root.id)`
-            // devolvia siempre undefined: el canal nunca se suscribia.)
-            const currentWire = () => {
-                const el = currentRoot();
-                return el ? window.Livewire.find(el.getAttribute('wire:id')) : null;
+            // 4.2: aplica en vivo el estado del agente (badge + botones)
+            // SIN un round-trip de Livewire por evento. El detalle se re-
+            // renderiza sobre el chat embebido (mount() re-crea el esqueleto
+            // de streaming), asi que cada status.change por canal destruiria
+            // la burbuja en streaming. El estado en vivo se aplica aqui:
+            // badge por applyStatus, botones por swap del markup.
+            const updateButtons = (s) => {
+                const rootEl = currentRoot();
+                if (!rootEl) return;
+                const running = s !== 'offline' && s !== 'stopped';
+                const btn = rootEl.querySelector('#agent-lifecycle-btn');
+                if (btn) {
+                    btn.className = running ? btn.dataset.runningClass : btn.dataset.idleClass;
+                    btn.setAttribute('wire:click', "lifecycle('" + (running ? 'stop' : 'start') + "')");
+                    const icon = running ? btn.dataset.runningIcon : btn.dataset.idleIcon;
+                    const label = running ? btn.dataset.runningLabel : btn.dataset.idleLabel;
+                    btn.innerHTML = '<i class="bi bi-' + icon + ' me-1" aria-hidden="true"></i>' + label;
+                }
+                const restart = rootEl.querySelector('#agent-restart-btn');
+                if (restart) {
+                    restart.disabled = restart.dataset.hasContainer !== 'true' || s === 'starting';
+                }
             };
             const setup = () => {
                 if (window[FLAG]) return; // idempotente (re-ejecuciones del script)
@@ -326,16 +353,15 @@
                 try {
                     // 4.1: suscripción al canal público vía helper
                     // compartido (re-suscripción 30 s + connected): el
-                    // status.update pinta el badge con el mapa completo
-                    // (icono+clase+etiqueta) y el resto va al componente.
+                    // status.change pinta badge + botones EN VIVO y nada
+                    // más (el esqueleto de streaming vive en el chat).
                     window.TaapAgents.subscribeAgent(agentId, (payload) => {
-                        const wire = currentWire();
-                        if (wire) wire.agentEvent(payload);
-                        if (payload.type === 'status.change') {
-                            const s = payload.payload?.status;
-                            const badge = currentRoot().querySelector('.live-status[data-status-map]');
-                            if (s && badge) window.TaapAgents.applyStatus(badge, s);
-                        }
+                        if (payload.type !== 'status.change') return;
+                        const s = payload.payload?.status;
+                        if (!s) return;
+                        updateButtons(s);
+                        const badge = currentRoot().querySelector('.live-status[data-status-map]');
+                        if (badge) window.TaapAgents.applyStatus(badge, s);
                     });
                 } catch (e) {
                     window[FLAG] = false; // permitir retry

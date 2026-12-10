@@ -62,12 +62,12 @@ no tiene contenido que mostrar).
 
 ## 4. Verificación de integración (end-to-end)
 
-- [ ] 4.1 Levantar la pila (`make up`) y enviar un mensaje a un agente **Hermes**:
+- [x] 4.1 Levantar la pila (`make up`) y enviar un mensaje a un agente **Hermes**:
   confirmar con las herramientas de desarrollo del navegador que los deltas aparecen
   progresivamente en la burbuja (no todos de golpe al final del turno).
-- [ ] 4.2 Repetir con un agente **Claude**: confirmar que el texto y el razonamiento
+- [x] 4.2 Repetir con un agente **Claude**: confirmar que el texto y el razonamiento
   aparecen a nivel de token (flujo continuo), no por bloques.
-- [ ] 4.3 Detener Reverb (`docker exec taap-orchestrator pkill reverb` o equivalente)
+- [x] 4.3 Detener Reverb (`docker exec taap-orchestrator pkill reverb` o equivalente)
   durante un turno activo y confirmar que la interfaz sigue actualizándose por sondeo
   (estado, actividad, mensaje final) sin intervención del usuario; al relanzar
   Reverb, el cliente vuelve al streaming sin duplicar mensajes.
