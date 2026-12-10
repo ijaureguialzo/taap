@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AgentController;
+use App\Http\Controllers\Api\ChannelController;
 use App\Http\Controllers\Api\AgentLogController;
 use App\Http\Controllers\Api\AuditController;
 use App\Http\Controllers\Api\HealthController;
@@ -116,6 +117,9 @@ Route::prefix('v1')->group(function () {
         Route::get('agents/{agent}/messages/export', [ChatController::class, 'export']);
         Route::post('agents/{agent}/messages', [ChatController::class, 'send']);
         Route::post('agents/{agent}/approvals/{approvalId}', [ChatController::class, 'approve']);
+
+        /* canal entre agentes (agent-memory-and-communication D5) */
+        Route::post('agents/{agent}/channel/messages', [ChannelController::class, 'store']);
 
         /* plantillas de agente */
         Route::get('templates', [TemplateController::class, 'index']);

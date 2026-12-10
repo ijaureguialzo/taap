@@ -175,6 +175,36 @@
         </div>
     @endif
 
+    {{-- Panel de envío a otro agente (agent-memory-and-communication 4.3) --}}
+    <div class="mb-2">
+        <button class="btn btn-outline-secondary btn-sm" wire:click="toggleChannelMode">
+            <x-icon name="send" class="me-1" />{{ __('chat.send_to_other') }}
+        </button>
+    </div>
+
+    @if ($channelMode)
+        <div class="card mb-3 border-info">
+            <div class="card-body py-2">
+                <div class="d-flex gap-2 mb-2">
+                    <select wire:model="channelRecipient" class="form-select form-select-sm">
+                        @foreach ($otherAgents as $oa)
+                            <option value="{{ $oa->id }}">{{ $oa->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <textarea wire:model="channelBody" rows="2" class="form-control form-control-sm mb-2"
+                          placeholder="{{ __('chat.channel_placeholder') }}"></textarea>
+                @if ($channelError)
+                    <small class="text-danger d-block mb-2">{{ $channelError }}</small>
+                @endif
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary btn-sm" wire:click="sendToAgent"><x-icon name="send" class="me-1" />{{ __('chat.channel_send') }}</button>
+                    <button class="btn btn-outline-secondary btn-sm" wire:click="toggleChannelMode">{{ __('actions.cancel') }}</button>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- Entrada --}}
     {{-- El estado del boton y el envio (Enter/click) los gestiona el script
          inline por DELEGACION en `document`: Livewire v4 sustituye estos

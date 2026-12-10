@@ -27,5 +27,18 @@ return [
     'export_json' => 'Export JSON',
     'channel_badge' => 'from :sender',
     'channel_badge_title' => 'Message sent by another agent of the same user (channel)',
+    'send_to_other' => 'Send to another agent',
+
+    'channel_placeholder' => 'Message for another user agent…',
+
+    'channel_send' => 'Send',
+
+    'channel_empty' => 'The message cannot be empty.',
+
+    'channel_invalid_recipient' => 'Choose a valid recipient.',
+
+    'channel_forbidden' => 'You cannot send a message to another agent.',
+
+    'channel_sent' => 'Message sent to :name.',
     'go_to_end' => 'Go to end',
 ];

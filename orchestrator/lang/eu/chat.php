@@ -27,5 +27,18 @@ return [
     'export_json' => 'JSON esportatu',
     'channel_badge' => ':sender -tik',
     'channel_badge_title' => 'El mismo erabiltzaileko beste agente batek bidalitako mezua (kanala)',
+    'send_to_other' => 'Beste agente bat bidali',
+
+    'channel_placeholder' => 'Beste agente bati mezu bat…',
+
+    'channel_send' => 'Bidali',
+
+    'channel_empty' => 'Mezuak ezin izan da hutsik.',
+
+    'channel_invalid_recipient' => 'Aukeratu hartzaile bat.',
+
+    'channel_forbidden' => 'Ezin duzu beste agente bati mezu bidali.',
+
+    'channel_sent' => 'Mezua bidalita :name.',
     'go_to_end' => 'Amaierara jo',
 ];

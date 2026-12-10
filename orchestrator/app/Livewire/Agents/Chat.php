@@ -71,6 +71,16 @@ class Chat extends Component
      */
     public ?string $liveStatus = null;
 
+    /* Envío entre agentes (agent-memory-and-communication 4.3) */
+
+    public bool $channelMode = false;
+
+    public ?int $channelRecipient = null;
+
+    public string $channelBody = '';
+
+    public ?string $channelError = null;
+
     public function mount(Agent $agent): void
     {
         $this->agent = $agent;
@@ -426,6 +436,75 @@ class Chat extends Component
         $this->searchPinned = false;
     }
 
+    /**
+     * 4.3 — Alterna el panel de envío a otro agente del mismo usuario.
+     */
+    public function toggleChannelMode(): void
+    {
+        $this->channelMode = ! $this->channelMode;
+        $this->channelError = null;
+        $this->channelBody = '';
+        $this->channelRecipient ??= $this->otherAgents()->first()?->id;
+    }
+
+    public function sendToAgent(): void
+    {
+        $user = Auth::user();
+        $this->channelError = null;
+
+        if ($user === null) {
+            return;
+        }
+
+        $body = trim($this->channelBody);
+        if ($body === '') {
+            $this->channelError = __('chat.channel_empty');
+
+            return;
+        }
+
+        $recipient = Agent::find($this->channelRecipient ?? 0);
+        if (! $recipient || $recipient->id === $this->agent->id) {
+            $this->channelError = __('chat.channel_invalid_recipient');
+
+            return;
+        }
+
+        if (! $user->isAdmin() && ($this->agent->owner_id !== $user->id || $recipient->owner_id !== $user->id)) {
+            $this->channelError = __('chat.channel_forbidden');
+
+            return;
+        }
+
+        if ($this->agent->owner_id !== $recipient->owner_id) {
+            $this->channelError = __('chat.channel_forbidden');
+
+            return;
+        }
+
+        try {
+            app(\App\Services\ChannelService::class)->send($this->agent, $recipient, $body);
+        } catch (\RuntimeException $e) {
+            $this->channelError = $e->getMessage();
+
+            return;
+        }
+
+        $this->channelBody = '';
+        $this->channelMode = false;
+        $this->channelRecipient = null;
+        session()->flash('success', __('chat.channel_sent', ['name' => $recipient->name]));
+    }
+
+    /** Otros agentes del usuario dueño del agente actual (emisor excluido). */
+    protected function otherAgents()
+    {
+        return Agent::where('owner_id', $this->agent->owner_id)
+            ->where('id', '!=', $this->agent->id)
+            ->orderBy('name')
+            ->get();
+    }
+
     public function render(): View
     {
         $history = $this->history();
@@ -433,6 +512,7 @@ class Chat extends Component
         return view('livewire.agents.chat', [
             'history' => $history,
             'activities' => $this->activitiesByRunFor($history),
+            'otherAgents' => $this->otherAgents(),
         ]);
     }
 }
