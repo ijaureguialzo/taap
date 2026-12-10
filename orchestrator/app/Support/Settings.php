@@ -64,6 +64,30 @@ class Settings
         $this->set('registration_enabled', $enabled ? 'true' : 'false');
     }
 
+    /* Memoria (agent-memory-and-communication): modelo del curador. */
+
+    /**
+     * Modelo del curador (id de la fila `models`), o null si no hay modelo
+     * configurado (o el despliegue no fija uno). La BD gana sobre la config.
+     */
+    public function curatorModelId(): ?int
+    {
+        $raw = $this->get('memory.curator_model');
+
+        if (filled($raw)) {
+            return (int) $raw;
+        }
+
+        $fromConfig = config('taap.memory.curator_model');
+
+        return filled($fromConfig) ? (int) $fromConfig : null;
+    }
+
+    public function setCuratorModelId(?int $id): void
+    {
+        $this->set('memory.curator_model', $id === null ? null : (string) $id);
+    }
+
     /** Webhook saliente de fallo de agente (agent-failure-notifications). */
     public function failureWebhookUrl(): ?string
     {

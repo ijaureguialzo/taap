@@ -10,7 +10,7 @@
 - [x] 2.1 Construir la sección «Memoria» en ajustes del agente (lista, búsqueda, edición/borrado) con acceso propietario/admin y verificar con feature tests del acceso a la memoria
 - [x] 2.2 Implementar el servidor MCP «memoria» en el bridge (`recordar`/`releer`/`olvidar`) y verificar con tests de la puerta que las herramientas leen/escriben solo la memoria del propio agente
 - [x] 2.3 Prefijar memoria + síntesis + sala compartida al prompt entregado al runtime (sin tocar el mensaje persistido) y verificar con tests que el contexto incluye la memoria y el historial guarda el mensaje original
-- [ ] 2.4 Implementar el botón «Compartir recuerdos con el resto de agentes del usuario» (copiar memoria en la sala del usuario) y verificar con tests que la sala es de lectura y no permite ediciones por agentes
+- [x] 2.4 Implementar el botón «Compartir recuerdos con el resto de agentes del usuario» (copiar memoria en la sala del usuario) y verificar con tests que la sala es de lectura y no permite ediciones por agentes
 
 ## 3. Curador y ajustes del sistema
 

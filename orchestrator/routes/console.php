@@ -22,3 +22,11 @@ Schedule::call(fn () => app(AgentManager::class)->reconcile())
 
 Schedule::call(fn () => app(EgressSync::class)->sync())
     ->everyFiveMinutes();
+
+/* Curador entre turnos (agent-memory-and-communication D4): sintetiza la
+   memoria entre turno y turno de los agentes en reposo. Cadencia
+   configurable por despliegue (TAAP_MEMORY_CURATE_INTERVAL_MINUTES). */
+Schedule::job(new \App\Jobs\TaapMemoryCurate())
+    ->cron('*/'.max(1, (int) config('taap.memory.curate_interval_minutes', 15)).' * * * *')
+    ->withoutOverlapping()
+    ->onOneServer();

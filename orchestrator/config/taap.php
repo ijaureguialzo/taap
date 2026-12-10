@@ -218,6 +218,19 @@ return [
         'zip_max_files' => (int) env('TAAP_FS_ZIP_MAX_FILES', 10000),
     ],
 
+    /* Memoria de agente (agent-memory-and-communication): curador entre
+       turnos + sala compartida + ajustes de sistema. */
+    'memory' => [
+        // Cadencia del job de síntesis entre turnos (minutos).
+        'curate_interval_minutes' => (int) env('TAAP_MEMORY_CURATE_INTERVAL_MINUTES', 15),
+        // Ventana de eventos/mensajes agregada en cada ejecución (minutos).
+        'curate_window_minutes' => (int) env('TAAP_MEMORY_CURATE_WINDOW_MINUTES', 120),
+        // Modelo del curador (id del modelo en el registro). Puede ser null
+        // (sin LLM: solo síntesis heurística). Configurable desde ajustes
+        // del sistema (clave memory.curator_model).
+        'curator_model' => env('TAAP_MEMORY_CURATOR_MODEL'),
+    ],
+
     /* Model Proxy: los agentes llaman al orquestador con su token de agente;
        las claves reales de proveedor solo viven en el orquestador. */
     'proxy' => [
