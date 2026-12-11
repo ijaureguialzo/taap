@@ -28,6 +28,8 @@ Guía de instalación y operación de la pila completa en un host con Docker.
     workspace, config); sobrevive a `docker compose down`
   - `/var/lib/taap/fs` — árbol del FS compartido (ver «FS compartido»);
     sobrevive a `docker compose down`
+  - `/var/lib/taap/kb` — archivos originales de las bases de conocimiento
+    (se documenta abajo); sobrevive a `docker compose down`
 - Para modelos que corren **en el propio host** (router local, etc.): nada
   especial — los agentes y el orquestador lo alcanzan vía
   `host.docker.internal`.

@@ -41,8 +41,12 @@ RUN set -eux; \
     curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /usr/share/keyrings/docker.gpg; \
     echo "deb [arch=amd64 signed-by=/usr/share/keyrings/docker.gpg] https://download.docker.com/linux/debian bookworm stable" > /etc/apt/sources.list.d/docker.list; \
     apt-get update; \
-    apt-get install -y --no-install-recommends docker-cli; \
+    apt-get install -y --no-install-recommends docker-cli python3 python3-pip python3-venv; \
     rm -rf /var/lib/apt/lists/*
+# MarkItDown (pipeline de ingesta de bases de conocimiento, design D3):
+# conversion de formatos documentales a Markdown via CLI `markitdown`.
+RUN pip3 install --break-system-packages "markitdown[all]"
+
 # Solo las extensiones que no trae la imagen base (posix/openssl/curl/
 # mbstring/fileinfo ya van compiladas; reinstalarlas rompe los sources).
 # zip: empaquetado de carpetas en el explorador (shared-filesystem 3.3).
@@ -53,8 +57,8 @@ COPY --from=frontend /app/public/build /app/public/build
 COPY deploy/entrypoint.sh /usr/local/bin/taap-entrypoint
 COPY deploy/entrypoint-queue.sh /usr/local/bin/taap-entrypoint-queue
 RUN chmod +x /usr/local/bin/taap-entrypoint /usr/local/bin/taap-entrypoint-queue && \
-    mkdir -p /app/storage/framework/{cache,sessions,views} /app/bootstrap/cache /data/agents /data/fs && \
-    chown -R www-data:www-data /app/storage /app/bootstrap/cache /data/agents /data/fs && \
+    mkdir -p /app/storage/framework/{cache,sessions,views} /app/bootstrap/cache /data/agents /data/fs /data/kb && \
+    chown -R www-data:www-data /app/storage /app/bootstrap/cache /data/agents /data/fs /data/kb && \
     cp /app/.env.example /app/.env && rm /app/.env.example
 
 ENV PHP_CLI_SERVER_WORKERS=8 \

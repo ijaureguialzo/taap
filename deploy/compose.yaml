@@ -18,7 +18,7 @@ volumes:
 
 services:
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16
     container_name: taap-postgres
     restart: unless-stopped
     environment:
@@ -92,6 +92,10 @@ services:
       TAAP_FS_HOST_BASE: ${TAAP_FS_ROOT:-/var/lib/taap/fs}
       # Tope de subida unico para PHP + Livewire + app (ver env.example).
       TAAP_FS_UPLOAD_MAX_SIZE: ${TAAP_FS_UPLOAD_MAX_SIZE:-1073741824}
+      # Bases de conocimiento (knowledge-bases D2): archivos originales,
+      # montados en /data/kb (volumen nuevo, paralelo a /data/fs).
+      TAAP_KB_BASE: /data/kb
+      TAAP_KB_HOST_BASE: ${TAAP_KB_ROOT:-/var/lib/taap/kb}
     ports:
       - "${TAAP_PORT:-8000}:8000"
       - "${TAAP_WS_PORT:-8080}:8080"
@@ -106,6 +110,8 @@ services:
       # host, montada en /data/fs. Cambiar TAAP_FS_ROOT requiere recreate
       # (orquestador + cola + agentes).
       - ${TAAP_FS_ROOT:-/var/lib/taap/fs}:/data/fs
+      # Archivos originales de bases de conocimiento (knowledge-bases D2).
+      - ${TAAP_KB_ROOT:-/var/lib/taap/kb}:/data/kb
     depends_on:
       postgres:
         condition: service_healthy
@@ -159,6 +165,9 @@ services:
       TAAP_FS_HOST_BASE: ${TAAP_FS_ROOT:-/var/lib/taap/fs}
       # Tope de subida unico para PHP + Livewire + app (ver env.example).
       TAAP_FS_UPLOAD_MAX_SIZE: ${TAAP_FS_UPLOAD_MAX_SIZE:-1073741824}
+      # Bases de conocimiento (D2): mismo bind que el orquestador.
+      TAAP_KB_BASE: /data/kb
+      TAAP_KB_HOST_BASE: ${TAAP_KB_ROOT:-/var/lib/taap/kb}
       # Socket de Docker: los jobs de la cola default pueden tocar el
       # runtime (BridgeApplyConfig -> restart del contenedor en Pi/Hermes).
       # Sin el socket, restart() ve status null, cae en start() y el
@@ -170,6 +179,8 @@ services:
       - ${TAAP_AGENT_DATA_DIR:-/var/lib/taap/agents}:/data/agents
       # FS compartido (design D9): mismo bind que el orquestador (rw).
       - ${TAAP_FS_ROOT:-/var/lib/taap/fs}:/data/fs
+      # Archivos originales de bases de conocimiento (knowledge-bases D2).
+      - ${TAAP_KB_ROOT:-/var/lib/taap/kb}:/data/kb
     depends_on:
       postgres:
         condition: service_healthy
