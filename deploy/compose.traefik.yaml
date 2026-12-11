@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: traefik:${TRAEFIK_VERSION:-3}
+    image: traefik:${TAAP_TRAEFIK_VERSION:-3}
     ports:
       - "80:80"
       - "443:443"

@@ -18,7 +18,7 @@ volumes:
 
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg${TAAP_POSTGRES_VERSION:-16}
     container_name: taap-postgres
     restart: unless-stopped
     environment:
@@ -45,6 +45,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.egress
+      args:
+        TAAP_ALPINE_VERSION: ${TAAP_ALPINE_VERSION:-3.20}
     image: taap/egress:local
     restart: unless-stopped
     volumes:
@@ -67,6 +69,10 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      args:
+        TAAP_COMPOSER_VERSION: ${TAAP_COMPOSER_VERSION:-2}
+        TAAP_NODE_VERSION: ${TAAP_NODE_VERSION:-24}
+        TAAP_PHP_VERSION: ${TAAP_PHP_VERSION:-8.4}
     image: taap/orchestrator:${TAAP_VERSION:-local}
     restart: unless-stopped
     env_file: .env
@@ -137,6 +143,10 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      args:
+        TAAP_COMPOSER_VERSION: ${TAAP_COMPOSER_VERSION:-2}
+        TAAP_NODE_VERSION: ${TAAP_NODE_VERSION:-24}
+        TAAP_PHP_VERSION: ${TAAP_PHP_VERSION:-8.4}
     image: taap/orchestrator:${TAAP_VERSION:-local}
     restart: unless-stopped
     # Espera a la BD (mismo wait del orquestador) y luego el worker.
