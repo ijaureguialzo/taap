@@ -5,10 +5,15 @@ namespace App\Http\Controllers\Proxy;
 use App\Http\Controllers\Controller;
 use App\Models\Agent;
 use App\Models\AgentToken;
+use App\Models\KnowledgeBase;
 use App\Models\McpServer;
+use App\Models\Model;
+use App\Services\EmbeddingClient;
 use App\Support\DockerClient;
+use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\Process\Process;
@@ -36,6 +41,16 @@ class McpBridgeController extends Controller
         }
 
         $serverName = (string) $request->query('server', '');
+
+        // Servidor «base_conocimiento» (knowledge-bases D6): se resuelve
+        // dentro del bridge (no es un servidor de catálogo). Todas las
+        // herramientas operan sobre las bases de conocimiento conectadas al
+        // agente.
+        if ($serverName === 'base_conocimiento') {
+            $body = $request->all();
+
+            return new JsonResponse($this->handleKnowledgeBases($body, $agent), 200);
+        }
 
         // Servidor «memoria» (agent-memory-and-communication D3): se
         // resuelve dentro del bridge (no es un servidor de catálogo ni se
@@ -122,6 +137,221 @@ class McpBridgeController extends Controller
 
                 return $this->memoryError($id, "método no soportado: {$method}");
         }
+    }
+
+    /**
+     * Responde a las peticiones JSON-RPC del servidor «base_conocimiento»
+     * (list_bases / consultar_base_conocimiento) contra las bases de
+     * conocimiento conectadas al agente. La respuesta sigue el formato MCP v1.
+     *
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
+    protected function handleKnowledgeBases(array $body, Agent $agent): array
+    {
+        $id = $body['id'] ?? null;
+        $method = (string) ($body['method'] ?? '');
+
+        switch ($method) {
+            case 'initialize':
+                return $this->kbOk($id, [
+                    'protocolVersion' => '2024-11-05',
+                    'capabilities' => ['tools' => new \stdClass],
+                    'serverInfo' => ['name' => 'base_conocimiento', 'version' => '1.0.0'],
+                ]);
+
+            case 'tools/list':
+                return $this->kbOk($id, ['tools' => [
+                    $this->kbTool('list_bases', 'Lista las bases de conocimiento conectadas a este agente (id, nombre, descripción).', []),
+                    $this->kbTool('consultar_base_conocimiento', 'Consulta una base de conocimiento conectada: devuelve los chunks top-N ordenados por similitud coseno con la consulta.', ['base_id' => 'number', 'consulta' => 'string', 'n' => 'number']),
+                ]]);
+
+            case 'tools/call':
+                $params = (array) ($body['params'] ?? []);
+                $name = (string) ($params['name'] ?? '');
+                $args = (array) ($params['arguments'] ?? []);
+
+                return match ($name) {
+                    'list_bases' => $this->kbListBases($id, $args, $agent),
+                    'consultar_base_conocimiento' => $this->kbConsult($id, $args, $agent),
+                    default => $this->kbError($id, "herramienta desconocida: {$name}"),
+                };
+
+            default:
+                if ($id === null) {
+                    return ['jsonrpc' => '2.0', 'id' => null, 'result' => new \stdClass];
+                }
+
+                return $this->kbError($id, "método no soportado: {$method}");
+        }
+    }
+
+    /**
+     * @param  list<string>  $fieldDocs
+     * @return array<string, mixed>
+     */
+    protected function kbTool(string $name, string $description, array $fieldDocs): array
+    {
+        $properties = [];
+        foreach ($fieldDocs as $field => $type) {
+            $properties[$field] = ['type' => $type, 'description' => $field];
+        }
+
+        $required = array_keys($properties);
+
+        return [
+            'name' => $name,
+            'description' => $description,
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => $properties,
+                'required' => $required,
+            ],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     * @return array<string, mixed>
+     */
+    protected function kbListBases(mixed $id, array $args, Agent $agent): array
+    {
+        $kbes = $agent->knowledgeBases()->orderBy('name')->get();
+
+        $lines = $kbes->map(fn (KnowledgeBase $kb) => '- #'.$kb->id.' '.$kb->name.($kb->description ? " — {$kb->description}" : ''))->all();
+        $text = $lines === [] ? 'Sin bases de conocimiento conectadas.' : implode("\n", $lines);
+
+        return $this->kbOk($id, [
+            'content' => [['type' => 'text', 'text' => $text]],
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $args
+     * @return array<string, mixed>
+     */
+    protected function kbConsult(mixed $id, array $args, Agent $agent): array
+    {
+        $baseId = (int) ($args['base_id'] ?? 0);
+        $consulta = trim((string) ($args['consulta'] ?? $args['query'] ?? ''));
+        $n = (int) ($args['n'] ?? 5);
+
+        if ($baseId <= 0) {
+            return $this->kbError($id, 'consultar_base_conocimiento requiere base_id (número)');
+        }
+
+        if ($consulta === '') {
+            return $this->kbError($id, 'consultar_base_conocimiento requiere una consulta no vacía');
+        }
+
+        if ($n < 1) {
+            $n = 1;
+        }
+
+        if ($n > 20) {
+            $n = 20;
+        }
+
+        // Conexión obligatoria: la KB debe estar conectada a este agente
+        $connection = $agent->knowledgeBaseConnections()->where('knowledge_base_id', $baseId)->first();
+        if (! $connection) {
+            return $this->kbError($id, 'base de conocimiento no conectada a este agente');
+        }
+
+        $embeddingInfo = $this->embeddingInfo();
+
+        if (! $embeddingInfo) {
+            return $this->kbError($id, 'sin modelo de embeddings configurado');
+        }
+
+        try {
+            $queryEmbedding = app(EmbeddingClient::class)->embedBatch($embeddingInfo['provider'], $embeddingInfo['model'], [$consulta])[0] ?? null;
+        } catch (\Throwable $e) {
+            return $this->kbError($id, "no se pudo generar el embedding de la consulta: {$e->getMessage()}");
+        }
+
+        if (! is_array($queryEmbedding) || $queryEmbedding === []) {
+            return $this->kbError($id, 'el modelo de embeddings no devolvió ningún vector');
+        }
+
+        // La búsqueda vectorial exige pgvector; sin él (p. ej. sqlite) no
+        // hay vectores: devolvemos un error legible en vez de fingir un score.
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            return $this->kbError($id, 'búsqueda vectorial no disponible (requiere postgres + pgvector)');
+        }
+
+        try {
+            $rows = DB::table('knowledge_base_chunks as kc')
+                ->join('knowledge_base_files as kbfile', 'kbfile.id', '=', 'kc.knowledge_base_file_id')
+                ->where('kbfile.knowledge_base_id', $baseId)
+                ->select('kc.ord', 'kc.content', 'kc.original_name', 'kc.mime')
+                ->selectVectorDistance('kc.embedding', $queryEmbedding, 'distance')
+                ->orderByVectorDistance('kc.embedding', $queryEmbedding)
+                ->limit($n)
+                ->get();
+        } catch (\Throwable $e) {
+            return $this->kbError($id, "la búsqueda falló: {$e->getMessage()}");
+        }
+
+        if ($rows->isEmpty()) {
+            return $this->kbOk($id, [
+                'content' => [['type' => 'text', 'text' => 'Sin resultados en la base de conocimiento.']],
+            ]);
+        }
+
+        $lines = $rows->map(function ($row) {
+            $distance = $row->distance !== null ? (float) $row->distance : null;
+            $score = $distance !== null ? 1.0 - $distance : null;
+            $scoreLabel = $score !== null ? sprintf('%.3f', $score) : '—';
+            $content = mb_substr((string) $row->content, 0, 600);
+
+            return sprintf("#%d (score: %s) [%s]\n%s", (int) $row->ord, $scoreLabel, (string) $row->original_name, $content);
+        })->all();
+
+        return $this->kbOk($id, [
+            'content' => [['type' => 'text', 'text' => implode("\n\n", $lines)]],
+        ]);
+    }
+
+    /**
+     * @return array{provider: \App\Models\ModelProvider, model: Model}|null
+     */
+    protected function embeddingInfo(): ?array
+    {
+        $embeddingId = app(Settings::class)->embeddingModelId();
+
+        if (! $embeddingId) {
+            return null;
+        }
+
+        $model = Model::with('provider')->find($embeddingId);
+
+        if (! $model || ! $model->isEmbedding() || ! $model->provider) {
+            return null;
+        }
+
+        return ['provider' => $model->provider, 'model' => $model];
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    protected function kbOk(mixed $id, array $result): array
+    {
+        return ['jsonrpc' => '2.0', 'id' => $id, 'result' => $result];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function kbError(mixed $id, string $message): array
+    {
+        return [
+            'jsonrpc' => '2.0',
+            'id' => $id,
+            'error' => ['code' => -32000, 'message' => $message],
+        ];
     }
 
     /**
