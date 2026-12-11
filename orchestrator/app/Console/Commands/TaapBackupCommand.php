@@ -11,6 +11,7 @@ use RuntimeException;
  *   db.sql.gz      dump de Postgres (o copia de sqlite)
  *   fs-root.tar.gz copia de la raíz fs (TAAP_FS_HOST base)
  *   agent-data.tar.gz copia de los datos persistentes de los agentes
+ *   kb-originals.tar.gz copia de los archivos originales de KB (TAAP_KB_HOST base)
  *   manifest.json  sha256 y tamaño por parte
  * Excluye secretos: .env nunca entra en el bundle (documentado en
  * docs/deployment.md).
@@ -46,13 +47,17 @@ class TaapBackupCommand extends Command
         $this->writeTar($this->agentDataDir(), $agentsFile);
         $this->info('  ✓ agent-data.tar.gz');
 
+        $kbFile = $outDir.'/kb-originals.tar.gz';
+        $this->writeTar($this->kbHostBase(), $kbFile);
+        $this->info('  ✓ kb-originals.tar.gz');
+
         $manifest = [
             'created_at' => now()->toIso8601String(),
             'taap_version' => $this->taapVersion(),
             'parts' => [],
         ];
 
-        foreach (['db' => $dbFile, 'fs_root' => $fsFile, 'agent_data' => $agentsFile] as $name => $file) {
+        foreach (['db' => $dbFile, 'fs_root' => $fsFile, 'agent_data' => $agentsFile, 'kb_originals' => $kbFile] as $name => $file) {
             $stat = stat($file);
             $manifest['parts'][$name] = [
                 'file' => basename($file),
@@ -87,6 +92,11 @@ class TaapBackupCommand extends Command
     protected function agentDataDir(): string
     {
         return rtrim((string) Config::string('taap.agents.data_host_base', '/var/lib/taap/agents'), '/');
+    }
+
+    protected function kbHostBase(): string
+    {
+        return rtrim((string) Config::string('taap.knowledge.kb_host_base', '/var/lib/taap/kb'), '/');
     }
 
     protected function taapVersion(): string

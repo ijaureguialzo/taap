@@ -52,8 +52,8 @@
 
 ## 9. Backup extendido
 
-- [ ] 9.1 Extender `taap:backup` para copiar `/data/kb/<slug>/` al bundle y añadir hashes sha256 al manifiesto y verificar con test del comando backup
-- [ ] 9.2 Extender `taap:backup:restore` para restaurar los archivos originales de KB junto al resto del estado y verificar con test de restore con hashes válidos e inválidos
+- [x] 9.1 Extender `taap:backup` para copiar `/data/kb/<slug>/` al bundle y añadir hashes sha256 al manifiesto y verificar con test del comando backup
+- [x] 9.2 Extender `taap:backup:restore` para restaurar los archivos originales de KB junto al resto del estado y verificar con test de restore con hashes válidos e inválidos
 
 ## 10. Verificación final
 

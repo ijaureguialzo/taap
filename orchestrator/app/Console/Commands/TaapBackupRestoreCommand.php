@@ -10,6 +10,7 @@ use RuntimeException;
  * taap:backup:restore — restaura desde un bundle fechado.
  * Verificación de integridad (sha256) ANTES de cualquier escritura;
  * requiere --yes (borra y sobrescribe datos existentes).
+ * Incluye los archivos originales de bases de conocimiento (/data/kb).
  */
 class TaapBackupRestoreCommand extends Command
 {
@@ -78,6 +79,11 @@ class TaapBackupRestoreCommand extends Command
         $this->info('Restaurando datos de agentes…');
         $this->restoreFilesystem($bundleDir.'/'.$manifest['parts']['agent_data']['file'], $this->agentDataDir());
 
+        if (isset($manifest['parts']['kb_originals'])) {
+            $this->info('Restaurando archivos originales de KB…');
+            $this->restoreFilesystem($bundleDir.'/'.$manifest['parts']['kb_originals']['file'], $this->kbHostBase());
+        }
+
         $this->info("Restauración completa desde {$bundleDir}");
 
         return self::SUCCESS;
@@ -91,6 +97,11 @@ class TaapBackupRestoreCommand extends Command
     protected function agentDataDir(): string
     {
         return rtrim((string) Config::string('taap.agents.data_host_base', '/var/lib/taap/agents'), '/');
+    }
+
+    protected function kbHostBase(): string
+    {
+        return rtrim((string) Config::string('taap.knowledge.kb_host_base', '/var/lib/taap/kb'), '/');
     }
 
     protected function restoreDb(string $dbArchive): void
