@@ -17,7 +17,7 @@
     @endif
 
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3 mb-0">{{ __('agents.title') }}</h1>
+        <h1 class="h3 mb-0"><x-icon name="robot" class="me-2" />{{ __('agents.title') }}</h1>
         <a href="{{ route('agents.create') }}" class="btn btn-primary">
             <x-icon name="plus-lg" class="me-1" />{{ __('agents.new') }}
         </a>

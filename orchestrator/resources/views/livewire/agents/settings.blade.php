@@ -2,7 +2,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div class="d-flex align-items-center gap-3">
             <div>
-                <h1 class="h3 mb-0">{{ __('agents.advanced_title') }}</h1>
+                <h1 class="h3 mb-0"><x-icon name="gear" class="me-2" />{{ __('agents.advanced_title') }}</h1>
                 <div class="text-muted">{{ $agent->name }}</div>
             </div>
             <x-status-badge :status="$agent->status" />
@@ -111,7 +111,7 @@
 
     {{-- Bases de conocimiento (knowledge-bases D6) --}}
     <div class="card mb-4">
-        <div class="card-header"><x-icon name="book-open" class="me-1" />{{ __('agents.knowledge_bases') }}</div>
+        <div class="card-header"><x-icon name="book" class="me-1" />{{ __('agents.knowledge_bases') }}</div>
         <div class="card-body">
             @if ($knowledgeBases->isEmpty())
                 <p class="text-muted small mb-0">—</p>
@@ -120,7 +120,7 @@
                     @foreach ($knowledgeBases as $kb)
                         @php $isConnected = in_array($kb->id, $connectedKbIds, true); @endphp
                         <li class="d-flex align-items-center gap-2 border-bottom py-2" data-kb-id="{{ $kb->id }}">
-                            <x-icon name="book-open" class="me-1" />
+                            <x-icon name="book" class="me-1" />
                             <div class="flex-grow-1">
                                 <span class="small fw-semibold">{{ $kb->name }}</span>
                                 @if ($kb->description)

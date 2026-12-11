@@ -17,7 +17,7 @@
     @endif
 
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3 mb-0">{{ __('providers.title') }}</h1>
+        <h1 class="h3 mb-0"><x-icon name="cloud-arrow-down" class="me-2" />{{ __('providers.title') }}</h1>
         @unless ($creating)
             @if ($isAdmin)
                 <button class="btn btn-primary btn-sm" wire:click="startCreate"><x-icon name="plus-lg" class="me-1" />{{ __('providers.new') }}</button>

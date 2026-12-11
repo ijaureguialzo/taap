@@ -1,7 +1,7 @@
 <div class="knowledge-base-show" data-kb-id="{{ $kb->id }}">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <h1 class="h3 mb-0"><x-icon name="book-open" class="me-2" />{{ $kb->name }}</h1>
+            <h1 class="h3 mb-0"><x-icon name="book" class="me-2" />{{ $kb->name }}</h1>
             <small class="text-muted">{{ $kb->owner?->name ?? '—' }}</small>
             @if ($kb->description)
                 <p class="text-muted small mt-1 mb-0">{{ $kb->description }}</p>

@@ -28,7 +28,7 @@
 
     {{-- Bases de conocimiento (knowledge-bases D9) --}}
     <div class="card mb-4" style="max-width: 860px">
-        <div class="card-header"><x-icon name="book-open" class="me-1" />{{ __('settings.knowledge_title') }}</div>
+        <div class="card-header"><x-icon name="book" class="me-1" />{{ __('settings.knowledge_title') }}</div>
         <div class="card-body">
             <p class="small text-muted">{{ __('settings.knowledge_hint') }}</p>
             <div class="mb-3">

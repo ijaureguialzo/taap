@@ -1,6 +1,6 @@
 <div class="users-index">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3 mb-0">{{ __('users.title') }}</h1>
+        <h1 class="h3 mb-0"><x-icon name="people" class="me-2" />{{ __('users.title') }}</h1>
         <button class="btn btn-primary btn-sm" wire:click="startCreate">
             <x-icon name="person-plus-fill" class="me-1" />{{ __('users.new') }}
         </button>

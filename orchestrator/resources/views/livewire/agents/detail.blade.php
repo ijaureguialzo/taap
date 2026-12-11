@@ -2,7 +2,7 @@
     <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
         <div>
             <div class="d-flex align-items-center gap-2">
-                <h1 class="h3 mb-0">{{ $agent->name }}</h1>
+                <h1 class="h3 mb-0"><x-icon name="robot" class="me-2" />{{ $agent->name }}</h1>
                 <x-status-badge :status="$status" />
             </div>
             @if ($agent->description)

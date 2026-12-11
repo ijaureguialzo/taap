@@ -1,6 +1,6 @@
 <div class="create-agent" style="max-width: 720px">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3 mb-0">{{ __('agents.new') }}</h1>
+        <h1 class="h3 mb-0"><x-icon name="robot" class="me-2" />{{ __('agents.new') }}</h1>
         <a href="{{ route('agents.index') }}" wire:navigate class="btn btn-outline-secondary btn-sm">
             <x-icon name="arrow-left" label="{{ __('actions.back') }}" />
         </a>

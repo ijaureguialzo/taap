@@ -1,7 +1,7 @@
 <div class="knowledge-bases">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h1 class="h3 mb-0"><x-icon name="book-open" class="me-2" />{{ __('knowledge.title') }}</h1>
+            <h1 class="h3 mb-0"><x-icon name="book" class="me-2" />{{ __('knowledge.title') }}</h1>
             <p class="text-muted small mb-0">{{ __('knowledge.subtitle') }}</p>
         </div>
         <button class="btn btn-primary btn-sm" wire:click="startCreate">
@@ -48,7 +48,7 @@
 
     @if ($kbes->isEmpty())
         <div class="text-center text-muted py-5">
-            <x-icon name="book-open" class="me-2" style="font-size: 2rem" />
+            <x-icon name="book" class="me-2" style="font-size: 2rem" />
             <p>{{ __('knowledge.empty') }}</p>
         </div>
     @else
