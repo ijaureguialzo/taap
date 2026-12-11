@@ -32,15 +32,18 @@ class Index extends Component
     public ?int $max_tokens = null;
 
     /**
-     * Capacidades marcadas en la edicion (tools/vision/streaming).
+     * Capacidades marcadas en la edicion (tools/vision/streaming/embedding).
      *
      * @var list<string>
      */
     public array $capabilities = [];
 
+    /** Dimensión del embedding (solo modelos con capability `embedding`). */
+    public ?int $embedding_dim = null;
+
     public function startCreate(): void
     {
-        $this->reset('provider_id', 'model_id', 'name', 'context_window', 'max_tokens', 'capabilities', 'edit_id');
+        $this->reset('provider_id', 'model_id', 'name', 'context_window', 'max_tokens', 'capabilities', 'edit_id', 'embedding_dim');
         $this->creating = true;
     }
 
@@ -69,8 +72,9 @@ class Index extends Component
                 }
             }
             $this->capabilities = $caps;
+            $this->embedding_dim = $m->isEmbedding() ? $m->embedding_dim : null;
         } else {
-            $this->reset('provider_id', 'model_id', 'name', 'context_window', 'max_tokens', 'capabilities');
+            $this->reset('provider_id', 'model_id', 'name', 'context_window', 'max_tokens', 'capabilities', 'embedding_dim');
         }
     }
 
@@ -92,7 +96,26 @@ class Index extends Component
             'context_window' => ['nullable', 'integer', 'min:1'],
             'max_tokens' => ['nullable', 'integer', 'min:1'],
             'capabilities' => ['array'],
+            'embedding_dim' => ['nullable', 'integer', 'min:1', 'max:32768'],
         ]);
+
+        $embedding = in_array('embedding', $this->capabilities, true);
+        if ($embedding) {
+            $provider = ModelProvider::find($this->provider_id);
+            if (! $provider || ! in_array($provider->type, ModelProvider::OPENAI_COMPATIBLE_TYPES, true)) {
+                // Solo proveedores openai-compatible llevan la capability
+                // (la API de embeddings no existe en Anthropic, knowledge-bases D11).
+                $this->addError('capabilities', __('models.embedding_provider_incompatible'));
+
+                return;
+            }
+            if (empty($this->embedding_dim)) {
+                $this->addError('embedding_dim', __('models.embedding_dim_required'));
+
+                return;
+            }
+        }
+        $this->embedding_dim = $embedding ? (int) $this->embedding_dim : null;
 
         $data = [
             'provider_id' => $this->provider_id,
@@ -101,6 +124,7 @@ class Index extends Component
             'context_window' => $this->context_window,
             'max_tokens' => $this->max_tokens,
             'capabilities' => $this->capabilities,
+            'embedding_dim' => $this->embedding_dim,
         ];
 
         $id = DB::transaction(function () use ($data) {

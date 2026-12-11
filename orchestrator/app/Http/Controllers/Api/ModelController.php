@@ -107,14 +107,18 @@ class ModelController extends Controller
 
         $query = Model::with('provider:id,name,type,status')->orderBy('provider_id')->orderBy('name');
 
+        $models = $query->get();
+
         if (! empty($data['runtime'])) {
             // Misma semantica que el filtro de la web: solo modelos de
-            // proveedores cuyo formato lo consume el runtime.
+            // proveedores cuyo formato lo consume el runtime, y sin
+            // capability `embedding` (knowledge-bases: no seleccionables
+            // por agente).
             $types = AgentRuntime::fromString($data['runtime'])->compatibleProviderTypes();
-            $query->whereHas('provider', fn ($q) => $q->whereIn('type', $types));
+            $models = $models
+                ->filter(fn (Model $m) => in_array($m->provider?->type, $types, true) && ! $m->isEmbedding())
+                ->values();
         }
-
-        $models = $query->get();
 
         return response()->json([
             'models' => $models->map(fn (Model $m) => [
@@ -132,6 +136,7 @@ class ModelController extends Controller
                 'context_window' => $m->context_window,
                 'max_tokens' => $m->max_tokens,
                 'capabilities' => $m->capabilities,
+                'embedding_dim' => $m->isEmbedding() ? $m->embedding_dim : null,
             ]),
         ]);
     }
@@ -148,7 +153,28 @@ class ModelController extends Controller
             'max_tokens' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'capabilities' => ['array'],
             'capabilities.*' => ['string'],
+            'embedding_dim' => ['nullable', 'integer', 'min:1', 'max:32768'],
         ]);
+
+        $capabilities = $data['capabilities'] ?? [];
+        $embedding = in_array('embedding', $capabilities, true);
+        $provider = ModelProvider::find((int) $data['provider_id']);
+
+        if ($embedding) {
+            if (! $provider || ! in_array($provider->type, ModelProvider::OPENAI_COMPATIBLE_TYPES, true)) {
+                return response()->json([
+                    'message' => 'Los modelos de embeddings solo son válidos sobre proveedores OpenAI-compatible.',
+                    'errors' => ['capabilities' => ['embedding']],
+                ], 422);
+            }
+            if (empty($data['embedding_dim'])) {
+                return response()->json([
+                    'message' => 'Indica la dimensión del embedding del modelo.',
+                    'errors' => ['embedding_dim' => ['embedding_dim']],
+                ], 422);
+            }
+        }
+        $data['embedding_dim'] = $embedding ? (int) $data['embedding_dim'] : null;
 
         $current = $request->user();
 

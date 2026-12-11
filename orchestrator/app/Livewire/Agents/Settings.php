@@ -3,12 +3,14 @@
 namespace App\Livewire\Agents;
 
 use App\Agents\AgentManager;
+use App\Enums\AgentRuntime;
 use App\Agents\EgressSync;
 use App\Enums\FsMountMode;
 use App\Jobs\BridgeApplyConfig;
 use App\Models\Agent;
 use App\Models\AgentMemory;
 use App\Models\UserMemoryRoom;
+use App\Models\KnowledgeBase;
 use App\Models\Model;
 use App\Models\User;
 use App\Services\AuditLogger;
@@ -81,6 +83,15 @@ class Settings extends Component
             'system_prompt' => ['nullable', 'string', 'max:20000'],
             'model_id' => ['nullable', 'exists:models,id'],
         ]);
+
+        if (! empty($this->model_id)) {
+            $model = Model::with('provider')->find($this->model_id);
+            if ($model && ($model->isEmbedding() || ! $model->isCompatibleWith($this->agent->runtime))) {
+                $this->addError('model_id', __('agents.model_incompatible_format'));
+
+                return;
+            }
+        }
 
         // Allowlist de sitios por agente (per-agent-egress-allowlist):
         // normalizada y validada con la misma regla que la API.
@@ -438,6 +449,55 @@ class Settings extends Component
         session()->flash('success', __('agents.memory_deleted'));
     }
 
+    /* ────── Bases de conocimiento (knowledge-bases D6) ────── */
+
+    /**
+     * Alterna la conexión de una KB al agente (patrón FS mounts/MCP):
+     * la conexión surte efecto re-renderizando la config del agente y
+     * reiniciándolo sin perder la sesión.
+     */
+    public function toggleKnowledgeBase(int $knowledgeBaseId): void
+    {
+        $this->assertCanManageMemories();
+
+        $kb = KnowledgeBase::find($knowledgeBaseId);
+        if (! $kb) {
+            return;
+        }
+
+        // Permiso de lectura (conexión requiere nivel read o read_write en la KB)
+        $user = Auth::user();
+        if (! $user || ! $kb->canReadFor($user)) {
+            $this->addError('knowledgeBases', 'No tienes acceso a esta base de conocimiento.');
+
+            return;
+        }
+
+        $existing = $this->agent->knowledgeBaseConnections()->where('knowledge_base_id', $kb->id)->first();
+
+        if ($existing) {
+            $this->agent->knowledgeBaseConnections()->where('knowledge_base_id', $kb->id)->delete();
+            app(AuditLogger::class)->log($user, 'knowledge_base.agent_disconnected', 'agent', (string) $this->agent->id, [
+                'knowledge_base_id' => $kb->id,
+            ]);
+            $flashMessage = __('agents.knowledge_base_disconnected');
+        } else {
+            $this->agent->knowledgeBaseConnections()->create(['knowledge_base_id' => $kb->id]);
+            app(AuditLogger::class)->log($user, 'knowledge_base.agent_connected', 'agent', (string) $this->agent->id, [
+                'knowledge_base_id' => $kb->id,
+            ]);
+            $flashMessage = __('agents.knowledge_base_connected');
+        }
+
+        try {
+            app(AgentManager::class)->restart($this->agent->refresh());
+            session()->flash('success', $flashMessage);
+        } catch (\Throwable $e) {
+            report($e);
+            session()->flash('error', $e->getMessage());
+        }
+    }
+
     /**
      * 2.4 — Copia la memoria actual del agente en la sala de lectura
      * compartida del usuario (borra las filas previas del agente y las
@@ -487,9 +547,9 @@ class Settings extends Component
         if (in_array('openai', $formats, true) || $formats === []) {
             $types = array_merge(['openai', 'other'], $types);
         }
-        $models = Model::with('provider')
+        $models = Model::pickableForAgent(Model::with('provider')
             ->whereHas('provider', fn ($q) => $q->whereIn('type', $types))
-            ->get()
+            ->get())
             ->keyBy('id');
         // El modelo actual se mantiene en la lista aunque haya cambiado de
         // formato (que se vea lo que usa el agente).
@@ -502,6 +562,12 @@ class Settings extends Component
         // "externa" = fuera de la home del propietario del agente.
         $owner = $this->agent->owner;
         $home = '/'.((string) $owner->fs_slug);
+        // Bases de conocimiento (knowledge-bases D6): KBs a las que el
+        // usuario tiene al menos lectura (la conexión requiere nivel read).
+        $accessible = KnowledgeBase::orderBy('name')->get()
+            ->filter(fn (KnowledgeBase $kb) => $kb->canReadFor($user))
+            ->values();
+
         $fsMounts = $this->agent->fsMounts()
             ->orderBy('path')
             ->get()
@@ -515,10 +581,15 @@ class Settings extends Component
             ->values()
             ->all();
 
+        // KBs conectadas (para el marcado en el checkbox)
+        $connectedIds = $this->agent->knowledgeBaseConnections()->pluck('knowledge_base_id')->all();
+
         return view('livewire.agents.settings', [
             'models' => $models,
             'fsMounts' => $fsMounts,
             'memorias' => $this->memorias(),
+            'knowledgeBases' => $accessible,
+            'connectedKbIds' => $connectedIds,
         ]);
     }
 }

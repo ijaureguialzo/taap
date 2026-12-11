@@ -112,7 +112,7 @@ class Create extends Component
 
                 if ($template->model_id !== null) {
                     $model = Model::with('provider')->find($template->model_id);
-                    if ($model && $model->isCompatibleWith(AgentRuntime::fromString($template->runtime))) {
+                    if ($model && ! $model->isEmbedding() && $model->isCompatibleWith(AgentRuntime::fromString($template->runtime))) {
                         $this->model_id = $model->id;
                         $this->discarded_model_id = null;
                     } else {
@@ -143,7 +143,18 @@ class Create extends Component
             'runtime' => ['required', Rule::in(AgentRuntime::supported())],
             'model_id' => ['required', 'exists:models,id', function (string $attribute, mixed $value, \Closure $fail) {
                 $model = Model::with('provider')->find($value);
-                if (! $model?->isCompatibleWith(AgentRuntime::fromString($this->runtime))) {
+                if (! $model) {
+                    $fail(__('agents.model_incompatible_format'));
+
+                    return;
+                }
+                if ($model->isEmbedding()) {
+                    // Los modelos de embeddings no son seleccionables por agente.
+                    $fail(__('agents.model_incompatible_embedding'));
+
+                    return;
+                }
+                if (! $model->isCompatibleWith(AgentRuntime::fromString($this->runtime))) {
                     $fail(__('agents.model_incompatible_format'));
                 }
             }],
@@ -184,9 +195,9 @@ class Create extends Component
 
     public function render(): View
     {
-        $models = Model::with('provider')
+        $models = Model::pickableForAgent(Model::with('provider')
             ->whereHas('provider', fn ($q) => $q->whereIn('type', $this->compatibleProviderTypes()))
-            ->get()
+            ->get())
             ->keyBy('id');
         $discarded = $this->discarded_model_id !== null
             ? Model::with('provider')->find($this->discarded_model_id)

@@ -23,6 +23,12 @@ class ModelProvider extends Model
     /** @var string proveedor que no supera la comprobacion de conectividad */
     public const STATUS_ERROR = 'error';
 
+    /**
+     * Tipos de proveedor que hablan una API openai-compatible (los únicos
+     * que pueden dar modelos con la capability `embedding`).
+     */
+    public const OPENAI_COMPATIBLE_TYPES = ['openai', 'other'];
+
     protected function casts(): array
     {
         return [

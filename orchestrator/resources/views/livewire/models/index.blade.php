@@ -68,13 +68,27 @@
                 <div class="row g-3 mt-0">
                     <div class="col-md-12">
                         <span class="form-label small">{{ __('models.capabilities') }}</span>
-                        @foreach (['tools' => __('models.cap_tools'), 'vision' => __('models.cap_vision'), 'streaming' => __('models.cap_streaming')] as $cap => $label)
+                        @foreach (['tools' => __('models.cap_tools'), 'vision' => __('models.cap_vision'), 'streaming' => __('models.cap_streaming'), 'embedding' => __('models.cap_embedding')] as $cap => $label)
                             <div class="form-check form-check-inline">
                                 <input class="form-check-input" type="checkbox" wire:model="capabilities"
                                        id="cap{{ ucfirst($cap) }}" value="{{ $cap }}">
                                 <label class="form-check-label small" for="cap{{ ucfirst($cap) }}">{{ $label }}</label>
                             </div>
                         @endforeach
+                        @if (in_array('embedding', $capabilities, true))
+                            <div class="mt-3">
+                                <label class="form-label small" for="embedding-dim">{{ __('models.embedding_dim_label') }}</label>
+                                <input type="number" min="1" max="32768" wire:model="embedding_dim" id="embedding-dim"
+                                       class="form-control form-control-sm" style="max-width: 180px" placeholder="1536">
+                                <div class="form-text">{{ __('models.embedding_dim_hint') }}</div>
+                                @error('embedding_dim')
+                                    <small class="text-danger d-block">{{ $message }}</small>
+                                @enderror
+                            </div>
+                        @endif
+                        @error('capabilities')
+                            <small class="text-danger d-block">{{ $message }}</small>
+                        @enderror
                     </div>
                 </div>
                 <div class="mt-3">

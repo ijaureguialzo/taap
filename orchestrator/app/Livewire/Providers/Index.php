@@ -274,12 +274,71 @@ class Index extends Component
             $known[] = $modelId; // dedupe dentro de la propia respuesta
             Model::firstOrCreate(
                 ['provider_id' => $provider->id, 'model_id' => $modelId],
-                ['name' => $modelId],
+                [
+                    'name' => $modelId,
+                    'capabilities' => $this->discoveredCapabilities($entry),
+                ],
             );
             $created++;
         }
 
         return $created;
+    }
+
+    /**
+     * Hints de capacidades estructurados del endpoint (knowledge-bases D11):
+     * architecture.vision (OpenRouter) y input_modalities/modalities
+     * (OpenAI-compatible) cuando el endpoint los incluya. Solo se registran
+     * en filas NUEVAS — NUNCA se sobrescriben las capabilities curadas a
+     * mano (las filas existentes ni se tocan).
+     *
+     * @param  array<string, mixed>|mixed  $entry
+     * @return list<string>
+     */
+    protected function discoveredCapabilities(mixed $entry): array
+    {
+        if (! is_array($entry)) {
+            return [];
+        }
+
+        $architecture = is_array($entry['architecture'] ?? null) ? $entry['architecture'] : [];
+
+        $visionHint =
+            ($architecture['vision'] ?? null) === true
+            || $this->modalitiesHint($architecture, 'input_modalities')
+            || $this->modalitiesHint($architecture, 'modalities')
+            || $this->modalitiesHint($entry, 'input_modalities')
+            || $this->modalitiesHint($entry, 'modalities');
+
+        return $visionHint ? ['vision'] : [];
+    }
+
+    /**
+     * Un campo de modalidades (object o lista) apunta a visión si su
+     * valor contiene un token de imagen/visión.
+     *
+     * @param  array<string, mixed>  $source
+     * @return bool
+     */
+    protected function modalitiesHint(array $source, string $key): bool
+    {
+        $value = $source[$key] ?? null;
+
+        if (is_string($value)) {
+            $tokens = [$value];
+        } elseif (is_array($value)) {
+            $tokens = $value;
+        } else {
+            return false;
+        }
+
+        foreach ($tokens as $token) {
+            if (is_string($token) && in_array(strtolower(trim($token)), ['image', 'vision', 'input_image', 'image_url'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function render(): View
