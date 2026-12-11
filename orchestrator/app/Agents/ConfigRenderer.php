@@ -266,6 +266,16 @@ class ConfigRenderer
     }
 
     /**
+     * URL del servidor MCP `base_conocimiento` (knowledge-bases D6):
+     * inline en la puerta MCP del orquestador (mismo patrón que los
+     * servidores de catálogo).
+     */
+    protected function kbServerUrl(Agent $agent, string $orchestrator): string
+    {
+        return $orchestrator.$agent->mcpBridgeUrl().'?server=base_conocimiento';
+    }
+
+    /**
      * @return list<string>
      */
     protected function renderPi(Agent $agent, string $dir, ?string $token, ?Model $model, string $orchestrator): array
@@ -332,6 +342,13 @@ class ConfigRenderer
                 ];
             }
         }
+        // base_conocimiento (knowledge-bases D6): inline, mismo patrón
+        $mcpServers['base_conocimiento'] = [
+            'url' => $this->kbServerUrl($agent, $orchestrator),
+            'headers' => [
+                'Authorization' => 'Bearer '.($token ?? ''),
+            ],
+        ];
         File::put($dir.'/data/mcp.json', json_encode(['mcpServers' => $mcpServers === [] ? new \stdClass : $mcpServers], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
 
         // /data/extensions/taap-web-guard.ts -> bot-detection (reescribe
@@ -424,6 +441,14 @@ class ConfigRenderer
             }
         }
 
+        // base_conocimiento (knowledge-bases D6): inline, mismo patrón
+        $servers['base_conocimiento'] = [
+            'url' => $this->kbServerUrl($agent, $orchestrator),
+            'headers' => [
+                'Authorization' => 'Bearer '.$token,
+            ],
+        ];
+
         if ($servers) {
             $yaml .= "\nmcp_servers:\n".$this->yamlBlock($servers, 2)."\n";
         }
@@ -466,6 +491,13 @@ class ConfigRenderer
                 ],
             ];
         }
+        // base_conocimiento (knowledge-bases D6): inline, mismo patrón
+        $mcpServers['base_conocimiento'] = [
+            'url' => $this->kbServerUrl($agent, $orchestrator),
+            'headers' => [
+                'Authorization' => 'Bearer '.($token ?? ''),
+            ],
+        ];
 
         // Permisos (design D3): los defaults los aporta el sidecar; el plano
         // los lleva solo si el admin los ajusto en la config del agente.
@@ -617,6 +649,14 @@ class ConfigRenderer
             }
         }
 
+        // base_conocimiento (knowledge-bases D6): inline, mismo patrón
+        $args[] = '-c';
+        $args[] = 'mcp_servers.base_conocimiento.url="'.$this->kbServerUrl($agent, $orchestrator).'"';
+        if ($token) {
+            $args[] = '-c';
+            $args[] = 'mcp_servers.base_conocimiento.http_headers.Authorization="Bearer '.$token.'"';
+        }
+
         File::put($dir.'/config/codex-args.env', implode("\n", $args)."\n");
 
         return [
@@ -734,6 +774,14 @@ class ConfigRenderer
                 $mcp[$server->name] = $entry;
             }
         }
+
+        // base_conocimiento (knowledge-bases D6): inline, mismo patrón
+        $mcp['base_conocimiento'] = [
+            'type' => 'remote',
+            'url' => $this->kbServerUrl($agent, $orchestrator),
+            'enabled' => true,
+            'headers' => ['Authorization' => 'Bearer '.($token ?? '')],
+        ];
 
         $opencode = [
             '$schema' => 'https://opencode.ai/config.json',

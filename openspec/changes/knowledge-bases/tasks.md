@@ -40,7 +40,7 @@
 
 ## 7. Bridge MCP `base_conocimiento`
 
-- [ ] 7.1 Renderizar `base_conocimiento` en `mcp.json` de todos los runtimes (mismo patrón que los servidores de catálogo) y verificar el renderizado en los tests del ConfigRenderer (pi/hermes/claude/codex/opencode)
+- [x] 7.1 Renderizar `base_conocimiento` en `mcp.json` de todos los runtimes (mismo patrón que los servidores de catálogo) y verificar el renderizado en los tests del ConfigRenderer (pi/hermes/claude/codex/opencode)
 - [ ] 7.2 Implementar el bridge (`McpBridgeController`) con los tools `list_bases` y `consultar_base_conocimiento(base_id, consulta, n)` y verificar con tests de la puerta (y de rechazar consultas sobre KBs no conectadas)
 - [ ] 7.3 Verificar que el bridge acepta consultas sobre KBs conectadas y rechaza las que no lo están (test de acceso de borde)
 
