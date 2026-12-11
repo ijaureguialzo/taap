@@ -45,13 +45,23 @@ class EmbeddingClient
         $out = [];
 
         foreach (array_chunk(array_values($texts), self::BATCH_SIZE) as $chunk) {
+            // Pide la dimensión declarada por el modelo (qwen3-embedding y
+            // modelos con reducción de dimensión la soportan); si el modelo
+            // no declara dimensión o el proveedor devuelve otra, el vector se
+            // guarda tal cual y la inserción dirá la dimensión real.
+            $payload = [
+                'model' => $model->model_id,
+                'input' => array_values($chunk),
+            ];
+            $dim = $model->embeddingDimension();
+            if ($dim !== null) {
+                $payload['dimensions'] = $dim;
+            }
+
             $response = Http::withHeaders([
                 'Authorization' => 'Bearer '.$apiKey,
                 'Content-Type' => 'application/json',
-            ])->timeout(self::TIMEOUT)->post($url, [
-                'model' => $model->model_id,
-                'input' => array_values($chunk),
-            ]);
+            ])->timeout(self::TIMEOUT)->post($url, $payload);
 
             if (! $response->successful()) {
                 Log::warning("EmbeddingClient: HTTP {$response->status()}");

@@ -15,13 +15,16 @@ set -e
 [ -S /var/run/docker.sock ] && chmod 666 /var/run/docker.sock || true
 
 # Tope de subida unico (configurable-upload-limits D2): la misma variable
-# gobierna PHP (este ini), la subida temporal de Livewire y el 413 de la
-# app. Se escribe en el arranque como root: cambiar
-# TAAP_FS_UPLOAD_MAX_SIZE requiere recreate del contenedor.
-# post_max_size lleva +8 MiB de margen sobre upload_max_filesize: si el
-# cuerpo entero se rechazara en PHP, el cliente recibiria un warning
-# crudo en vez del 413 descriptivo de la app (configurable-upload-limits
-# D2). max_input_time holgado para conexiones lentas.
+# gobierna la subida temporal de Livewire y el 413 de la app (la regla max
+# de Livewire deriva de TAAP_FS_UPLOAD_MAX_SIZE en bytes).
+# PHP no gobierna el tamano real del archivo: el ini lleva un margen sobre
+# la variable (8 MiB de margen para upload y 16 MiB de margen para el cuerpo)
+# para que un archivo sobre el tope llegue a la app y el cliente reciba
+# el mensaje descriptivo (regla max de Livewire / 413 de la app) en vez de
+# el rechazo generico de PHP. Tope duro contra abuso de recursos: el cuerpo
+# nunca debe superar el tope + margenes. Se escribe en el arranque como
+# root: cambiar TAAP_FS_UPLOAD_MAX_SIZE requiere recreate del contenedor.
+# max_input_time holgado para conexiones lentas.
 # to_php_size: bytes -> shorthand de PHP (G/M/K); si el valor no cae
 # exacto en una unidad se deja en bytes, que PHP interpreta tal cual.
 to_php_size() {
@@ -37,9 +40,10 @@ to_php_size() {
     fi
 }
 UPLOAD_MAX="${TAAP_FS_UPLOAD_MAX_SIZE:-1073741824}"
-POST_MAX=$((UPLOAD_MAX + 8388608))
+PHP_UPLOAD_MAX=$((UPLOAD_MAX + 8388608))
+PHP_POST_MAX=$((UPLOAD_MAX + 16777216))
 printf 'upload_max_filesize=%s\npost_max_size=%s\nmax_input_time=600\n' \
-    "$(to_php_size "$UPLOAD_MAX")" "$(to_php_size "$POST_MAX")" \
+    "$(to_php_size "$PHP_UPLOAD_MAX")" "$(to_php_size "$PHP_POST_MAX")" \
     > /usr/local/etc/php/conf.d/taap-uploads.ini
 
 php artisan storage:link 2>/dev/null || true

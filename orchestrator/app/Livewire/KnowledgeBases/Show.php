@@ -28,6 +28,9 @@ class Show extends Component
 
     public $uploadFile = null;
 
+    /** @var bool El temp upload fue rechazado (p. ej. por el tope de tamano) */
+    public bool $tempUploadErrored = false;
+
     public ?string $error = null;
 
     public ?string $success = null;
@@ -82,8 +85,15 @@ class Show extends Component
         }
 
         if ($source === null || ! is_file($source)) {
-            $this->error = __('knowledge.no_file');
+            // Sin fichero disponible (temp upload rechazado o nada seleccionado):
+            // si fue el temp upload el que fallo, el mensaje exacto lo muestra
+            // el bloque @error('uploadFile'); si no fue rechazado, el culpable
+            // es el usuario (nada pendiente).
+            $this->error = $this->tempUploadErrored
+                ? __('knowledge.upload_error')
+                : __('knowledge.no_file');
             $this->uploadFile = null;
+            $this->tempUploadErrored = false;
 
             return;
         }
@@ -91,14 +101,29 @@ class Show extends Component
         $maxBytes = (int) config('taap.fs.upload_max_size', 1024 * 1024 * 1024);
         if (filesize($source) > $maxBytes) {
             $this->error = 'El fichero supera el tamano maximo de subida';
+            $temporary = $this->uploadFile instanceof TemporaryUploadedFile;
             $this->uploadFile = null;
+            $this->tempUploadErrored = false;
+            if ($temporary) {
+                @unlink($source);
+            }
 
             return;
         }
 
         $kbDir = rtrim((string) config('taap.knowledge.kb_base', '/data/kb'), '/').'/'.$this->kb->slug;
         if (! is_dir($kbDir)) {
-            mkdir($kbDir, 0755, true);
+            try {
+                if (! @mkdir($kbDir, 0755, true) && ! is_dir($kbDir)) {
+                    throw new \RuntimeException('no se pudo crear el directorio de la base');
+                }
+            } catch (\Throwable $e) {
+                $this->error = 'No se pudo crear el directorio de la base de conocimiento: '.$e->getMessage();
+                $this->uploadFile = null;
+                $this->tempUploadErrored = false;
+
+                return;
+            }
         }
 
         $dest = $kbDir.'/'.$name;
@@ -111,7 +136,12 @@ class Show extends Component
             }
         } catch (\Throwable $e) {
             $this->error = $e->getMessage();
+            $temporary = $this->uploadFile instanceof TemporaryUploadedFile;
             $this->uploadFile = null;
+            $this->tempUploadErrored = false;
+            if ($temporary) {
+                @unlink($source);
+            }
 
             return;
         }
@@ -135,9 +165,26 @@ class Show extends Component
 
         KnowledgeIngest::dispatch($file->id);
 
+        $temporary = $this->uploadFile instanceof TemporaryUploadedFile;
         $this->uploadFile = null;
+        $this->tempUploadErrored = false;
+        if ($temporary) {
+            @unlink($source);
+        }
+
         $this->success = __('knowledge.uploaded');
         $this->error = null;
+    }
+
+    /**
+     * Llamada por el JS de upload cuando el temp upload es rechazado
+     * (p. ej. por el tope de tamano): el mensaje exacto lo muestra el
+     * bloque @error('uploadFile'); esto solo marca la flag para el
+     * mensaje descriptico de doUpload.
+     */
+    public function onUploadError(): void
+    {
+        $this->tempUploadErrored = true;
     }
 
     /**

@@ -39,6 +39,38 @@ class EmbeddingClientTest extends TestCase
         });
     }
 
+    public function test_requests_the_declared_embedding_dimension(): void
+    {
+        Http::fake(['*' => Http::response(['data' => [
+            ['index' => 0, 'embedding' => [0.1, 0.2]],
+        ]], 200)]);
+
+        $provider = ModelProvider::factory()->create(['type' => 'openai', 'base_url' => 'http://gw.local:8000/v1', 'api_key' => 'sk-test']);
+        $model = Model::factory()->create(['provider_id' => $provider->id, 'model_id' => 'm-emb', 'capabilities' => ['embedding'], 'embedding_dim' => 2]);
+
+        app(EmbeddingClient::class)->embedBatch($provider, $model, ['hola']);
+
+        Http::assertSent(function ($request) {
+            return $request['dimensions'] === 2;
+        });
+    }
+
+    public function test_omits_dimensions_when_model_declares_none(): void
+    {
+        Http::fake(['*' => Http::response(['data' => [
+            ['index' => 0, 'embedding' => [0.1, 0.2]],
+        ]], 200)]);
+
+        $provider = ModelProvider::factory()->create(['type' => 'openai', 'base_url' => 'http://gw.local:8000/v1', 'api_key' => 'sk-test']);
+        $model = Model::factory()->create(['provider_id' => $provider->id, 'model_id' => 'm-emb', 'capabilities' => ['embedding']]);
+
+        app(EmbeddingClient::class)->embedBatch($provider, $model, ['hola']);
+
+        Http::assertSent(function ($request) {
+            return ! array_key_exists('dimensions', $request->data());
+        });
+    }
+
     public function test_embeds_in_batches_of_64_in_order(): void
     {
         $texts = [];

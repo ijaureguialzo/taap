@@ -152,7 +152,13 @@ class KnowledgeBaseController extends Controller
 
         $kbDir = rtrim((string) config('taap.knowledge.kb_base', '/data/kb'), '/').'/'.$kb->slug;
         if (! is_dir($kbDir)) {
-            mkdir($kbDir, 0755, true);
+            try {
+                if (! @mkdir($kbDir, 0755, true) && ! is_dir($kbDir)) {
+                    throw new \RuntimeException('no se pudo crear el directorio de la base');
+                }
+            } catch (\Throwable $e) {
+                return response()->json(['message' => 'No se pudo crear el directorio de la base de conocimiento: '.$e->getMessage()], 500);
+            }
         }
 
         $dest = $this->uniquePath($kbDir, $name);
