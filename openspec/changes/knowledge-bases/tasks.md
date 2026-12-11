@@ -46,9 +46,9 @@
 
 ## 8. Job async de ingestión y re-embedding
 
-- [ ] 8.1 Implementar `KnowledgeIngest` (cola, job fuera de sesión, estados `pending` → `converting` → `ready`/`failed`) y verificar con test que la respuesta de subida es no-bloqueante y el estado se refleja
-- [ ] 8.2 Implementar `KnowledgeReembed` (re-embedding de todas las KBs al cambiar el modelo, job cola, estados) y verificar con test del disparo y su efecto
-- [ ] 8.3 Verificar que los jobs de ingestión/re-embedding aparecen en la cola y se procesan sin bloquear al orquestador
+- [x] 8.1 Implementar `KnowledgeIngest` (cola, job fuera de sesión, estados `pending` → `converting` → `ready`/`failed`) y verificar con test que la respuesta de subida es no-bloqueante y el estado se refleja
+- [x] 8.2 Implementar `KnowledgeReembed` (re-embedding de todas las KBs al cambiar el modelo, job cola, estados) y verificar con test del disparo y su efecto
+- [x] 8.3 Verificar que los jobs de ingestión/re-embedding aparecen en la cola y se procesan sin bloquear al orquestador
 
 ## 9. Backup extendido
 

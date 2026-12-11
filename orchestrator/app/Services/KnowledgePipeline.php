@@ -98,6 +98,10 @@ class KnowledgePipeline
 
             $chunks = $this->chunker->chunk($content);
 
+            if ($chunks === []) {
+                throw new RuntimeException('el archivo no produjo contenido consultable');
+            }
+
             $embeddingInfo = $this->embeddingInfo();
             if (! $embeddingInfo) {
                 throw new RuntimeException('sin modelo de embeddings configurado');
