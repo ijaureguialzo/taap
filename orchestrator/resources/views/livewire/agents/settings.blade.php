@@ -109,6 +109,35 @@
         </div>
     </div>
 
+    {{-- Bases de conocimiento (knowledge-bases D6) --}}
+    <div class="card mb-4">
+        <div class="card-header"><x-icon name="book-open" class="me-1" />{{ __('agents.knowledge_bases') }}</div>
+        <div class="card-body">
+            @if ($knowledgeBases->isEmpty())
+                <p class="text-muted small mb-0">—</p>
+            @else
+                <ul class="list-unstyled mb-0">
+                    @foreach ($knowledgeBases as $kb)
+                        @php $isConnected = in_array($kb->id, $connectedKbIds, true); @endphp
+                        <li class="d-flex align-items-center gap-2 border-bottom py-2" data-kb-id="{{ $kb->id }}">
+                            <x-icon name="book-open" class="me-1" />
+                            <div class="flex-grow-1">
+                                <span class="small fw-semibold">{{ $kb->name }}</span>
+                                @if ($kb->description)
+                                    <span class="text-muted small"> — {{ $kb->description }}</span>
+                                @endif
+                            </div>
+                            <button class="btn btn-sm {{ $isConnected ? 'btn-outline-secondary' : 'btn-outline-primary' }}"
+                                    wire:click="toggleKnowledgeBase({{ $kb->id }})">
+                                {{ $isConnected ? __('agents.disconnect') : __('agents.connect') }}
+                            </button>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
+    </div>
+
     {{-- Carpetas del FS compartido (shared-filesystem 7.1) --}}
     <div class="card mb-4">
         <div class="card-header"><x-icon name="folder2" class="me-1" />{{ __('agents.fs_folders') }}</div>

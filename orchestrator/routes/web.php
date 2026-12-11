@@ -6,6 +6,7 @@ use App\Livewire\Agents;
 use App\Livewire\Settings;
 use App\Livewire\Profile;
 use App\Livewire\Files;
+use App\Livewire\KnowledgeBases;
 use App\Livewire\Mcp;
 use App\Livewire\Models;
 use App\Livewire\Providers;
@@ -47,6 +48,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('mcp', Mcp\Index::class)->name('mcp.index');
 
     Route::get('files', Files\Index::class)->name('files.index');
+
+    Route::get('kb', KnowledgeBases\Index::class)->name('knowledge-bases.index');
+    Route::get('kb/{kb}', KnowledgeBases\Show::class)->name('knowledge-bases.show');
 
     // Descarga web (cookie): fichero -> stream; carpeta -> .zip (shared-filesystem 5.2).
     Route::get('files/download', function (Request $request) {

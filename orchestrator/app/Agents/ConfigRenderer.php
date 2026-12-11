@@ -220,17 +220,49 @@ class ConfigRenderer
     }
 
     /**
-     * Bloque del prompt combinado (prompt del admin + FS compartido), o el
-     * original si no hay FS (sin efecto observable).
+     * Bloque de bases de conocimiento conectadas al agente (knowledge-bases
+     * D6): lista las bases conectadas (nombre y descripción) para que el
+     * agente las consulte vía el bridge MCP `base_conocimiento`.
+     */
+    public function knowledgeBasePromptBlock(Agent $agent): string
+    {
+        $kbes = $agent->knowledgeBases()->orderBy('name')->get();
+        if ($kbes->isEmpty()) {
+            return '';
+        }
+
+        $lines = $kbes->map(function ($kb) {
+            return '- '.$kb->name.($kb->description ? ' — '.$kb->description : '');
+        });
+
+        return "Connected knowledge bases (query them via the MCP server 'base_conocimiento'):\n"
+            .$lines->implode("\n")."\n"
+            .'You can only read these bases (no writes).';
+    }
+
+    /**
+     * Bloque del prompt combinado (prompt del admin + FS compartido + KBs),
+     * o el prompt original si no hay bloques (sin efecto observable).
      */
     protected function promptWithFs(Agent $agent): ?string
     {
-        $block = $this->fsPromptBlock($agent);
-        if ($block === '') {
+        $blocks = [];
+
+        $fsBlock = $this->fsPromptBlock($agent);
+        if ($fsBlock !== '') {
+            $blocks[] = $fsBlock;
+        }
+
+        $kbBlock = $this->knowledgeBasePromptBlock($agent);
+        if ($kbBlock !== '') {
+            $blocks[] = $kbBlock;
+        }
+
+        if ($blocks === []) {
             return $agent->system_prompt;
         }
 
-        return trim(($agent->system_prompt ? $agent->system_prompt."\n\n" : '').$block);
+        return trim(($agent->system_prompt ? $agent->system_prompt."\n\n" : '').implode("\n\n", $blocks));
     }
 
     /**

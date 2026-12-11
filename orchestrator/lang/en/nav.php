@@ -5,6 +5,7 @@ return [
     'models' => 'Models',
     'providers' => 'Providers',
     'mcp' => 'MCP',
+'knowledge' => 'Knowledge bases',
     'files' => 'Files',
     'health' => 'Health',
     'settings' => 'System settings',
