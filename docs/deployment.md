@@ -142,7 +142,9 @@ el mismo shape (`agents_by_status`, `recent_failures`, `providers`).
 `taap:backup` produce un bundle fechado (`<TAAP_BACKUP_DIR>/<timestamp>/`)
 con `db.sql.gz` (dump de Postgres vía docker compose, o copia de sqlite),
 `fs-root.tar.gz` (raíz de `TAAP_FS_HOST_BASE`), `agent-data.tar.gz`
-(`TAAP_AGENT_DATA_HOST`) y `manifest.json` con sha256 y tamaño por parte.
+(`TAAP_AGENT_DATA_HOST`), `kb-originals.tar.gz` (archivos originales de
+bases de conocimiento, raíz de `TAAP_KB_HOST_BASE`) y `manifest.json` con
+sha256 y tamaño por parte.
 Para volver a restaurar:
 
 ```sh
@@ -428,6 +430,8 @@ qúe los agentes consulten vía el servidor MCP `base_conocimiento`.
   defecto `/var/lib/taap/kb`, montado en `/data/kb` en orquestador y cola).
 - **Compartición**: owner/admin con control total; shares por usuario
   (`read` | `read_write`) + alcance "todos" (`share_level`).
+- **Backup/restore**: el bundle incluye `kb-originals.tar.gz` (ver
+  «Backup y restore»).
 
 ### API v1 de bases de conocimiento
 
