@@ -1,3 +1,8 @@
+# --- Versiones de imagen (defaults = los de env.example; build-args del compose) ---
+ARG TAAP_COMPOSER_VERSION=2
+ARG TAAP_NODE_VERSION=24
+ARG TAAP_PHP_VERSION=8.4
+
 # Orquestador TAAP (Laravel 13 + Reverb + bridge).
 #
 # Fases:
@@ -9,7 +14,7 @@
 # los agentes lo alcanzan como taap-orchestrator:8000 (Model Proxy/MCP/bridge).
 
 # --- Dependencias PHP (sin el codigo, para cache de capas) ---
-FROM composer:2 AS vendor
+FROM composer:${TAAP_COMPOSER_VERSION} AS vendor
 WORKDIR /app
 COPY orchestrator/composer.json orchestrator/composer.lock ./
 RUN composer install --no-dev --no-scripts --no-interaction --ignore-platform-reqs --prefer-dist --no-progress
@@ -18,7 +23,7 @@ RUN composer dump-autoload --optimize
 
 # --- Frontend (build de Vite: UI web) ---
 # node:24 (glibc): las dependencias nativas (rollup/oxdide) son variantes -gnu.
-FROM node:24 AS frontend
+FROM node:${TAAP_NODE_VERSION} AS frontend
 WORKDIR /app
 COPY orchestrator/package.json orchestrator/package-lock.json* ./
 RUN npm install --no-audit --no-fund
@@ -33,7 +38,7 @@ RUN npm run build
 
 # --- Runtime ---
 # php:8.4 (no -cli): incluye phpize para las extensiones desde fuente.
-FROM php:8.4
+FROM php:${TAAP_PHP_VERSION}
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends git unzip zip libzip-dev libxml2-utils ca-certificates curl gnupg libpq-dev; \

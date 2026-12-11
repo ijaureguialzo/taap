@@ -14,8 +14,8 @@
 #   - La clave fuerte (API_SERVER_KEY) y la config (config.yaml) las escribe
 #     el orquestador en el volumen /opt/data por agente; el .env del
 #     contenedor es sobreescrito por el .env del volumen (override=True).
-ARG HERMES_IMAGE=nousresearch/hermes-agent:stable
-FROM ${HERMES_IMAGE}
+ARG TAAP_HERMES_BASE_IMAGE=nousresearch/hermes-agent:stable
+FROM ${TAAP_HERMES_BASE_IMAGE}
 
 ENV API_SERVER_ENABLED=true \
     API_SERVER_HOST=0.0.0.0

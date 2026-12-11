@@ -18,13 +18,14 @@
 # BUN con el SDK de proveedores (@ai-sdk/*) dentro (verificado en el spike:
 # funciona con glibc de bookworm). node queda para servers MCP stdio
 # (paridad Pi/Codex).
-FROM node:24-bookworm
+ARG TAAP_NODE_VERSION=24
+FROM node:${TAAP_NODE_VERSION}-bookworm
 
 # Version fijada del spike 1.1 (un bump = rebuild de ESTA imagen; la
 # normalizacion del stream vive en el orquestador: OpenCodeAdapter).
-ARG OPENCODE_VERSION=1.19.6
+ARG TAAP_OPENCODE_VERSION=1.19.6
 
-RUN npm install -g opencode-ai@${OPENCODE_VERSION} --no-audit --no-fund \
+RUN npm install -g opencode-ai@${TAAP_OPENCODE_VERSION} --no-audit --no-fund \
  && npm cache clean --force \
  && opencode --version
 

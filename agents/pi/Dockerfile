@@ -10,16 +10,17 @@
 # `docker attach` (JSONL por stdio). Al actualizar la configuracion
 # (modelo, prompt, MCP) el orquestador re-esecribe /config/agent.env y hace
 # `docker restart`: pi se re-inicia y reanuda la misma sesion (--session-id).
-FROM node:24-bookworm
+ARG TAAP_NODE_VERSION=24
+FROM node:${TAAP_NODE_VERSION}-bookworm
 
-ARG PI_VERSION=1.6.0
+ARG TAAP_PI_VERSION=1.6.0
 
 # python3 para servers MCP stdio; curl para healthchecks
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g @earendil-works/pi-coding-agent@${PI_VERSION}
+RUN npm install -g @earendil-works/pi-coding-agent@${TAAP_PI_VERSION}
 
 RUN useradd -m -u 1001 -d /home/agent -s /bin/sh agent \
  && mkdir -p /home/agent/.pi/agent/sessions /workspace /config \

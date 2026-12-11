@@ -1,4 +1,5 @@
-FROM alpine:3.20
+ARG TAAP_ALPINE_VERSION=3.20
+FROM alpine:${TAAP_ALPINE_VERSION}
 
 # El paquete crea el usuario `squid` (uid 31).
 RUN apk add --no-cache squid && \

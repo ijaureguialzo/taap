@@ -15,12 +15,13 @@
 # stdout). Al cambiar la configuracion (modelo, MCP, prompt) el orquestador
 # re-escribe /config/claude.json y el cambio se aplica al SIGUIENTE turno,
 # sin reinicio (la sesion la reanuda el SDK con `resume`).
-FROM node:24-bookworm
+ARG TAAP_NODE_VERSION=24
+FROM node:${TAAP_NODE_VERSION}-bookworm
 
 # Versiones fijadas del spike 1.1 (design: un bump = rebuild de ESTA
 # imagen, nunca del orquestador: la normalizacion vive en el sidecar).
-ARG CLAUDE_CODE_VERSION=2.1.329
-ARG AGENT_SDK_VERSION=0.3.329
+ARG TAAP_CLAUDE_CODE_VERSION=2.1.329
+ARG TAAP_AGENT_SDK_VERSION=0.3.329
 
 # python3 para servers MCP stdio; curl para healthchecks (patrón Pi)
 RUN apt-get update \
@@ -34,8 +35,8 @@ RUN apt-get update \
 COPY sidecar/package.json /opt/sidecar/package.json
 RUN cd /opt/sidecar \
  && npm install --no-audit --no-fund --omit=dev \
-      @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} \
-      @anthropic-ai/claude-agent-sdk@${AGENT_SDK_VERSION}
+      @anthropic-ai/claude-code@${TAAP_CLAUDE_CODE_VERSION} \
+      @anthropic-ai/claude-agent-sdk@${TAAP_AGENT_SDK_VERSION}
 
 COPY sidecar/src /opt/sidecar/src
 
