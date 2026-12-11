@@ -1,19 +1,20 @@
 <?php
 
 use App\Http\Controllers\Api\AgentController;
-use App\Http\Controllers\Api\ChannelController;
 use App\Http\Controllers\Api\AgentLogController;
 use App\Http\Controllers\Api\AuditController;
-use App\Http\Controllers\Api\HealthController;
-use App\Http\Controllers\Api\UsageController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ChannelController;
 use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\FileController;
+use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\KnowledgeBaseController;
 use App\Http\Controllers\Api\McpController;
 use App\Http\Controllers\Api\ModelController;
 use App\Http\Controllers\Api\RuntimeController;
-use App\Http\Controllers\Api\TemplateController;
 use App\Http\Controllers\Api\SettingsController;
+use App\Http\Controllers\Api\TemplateController;
+use App\Http\Controllers\Api\UsageController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Proxy\McpBridgeController;
 use App\Http\Controllers\Proxy\ModelProxyController;
@@ -165,6 +166,24 @@ Route::prefix('v1')->group(function () {
         /* ajustes (admin) */
         Route::get('settings', [SettingsController::class, 'show']);
         Route::put('settings', [SettingsController::class, 'update']);
+
+        /* bases de conocimiento */
+        Route::get('knowledge-bases', [KnowledgeBaseController::class, 'index']);
+        Route::post('knowledge-bases', [KnowledgeBaseController::class, 'store']);
+        Route::get('knowledge-bases/{kb}', [KnowledgeBaseController::class, 'show']);
+        Route::put('knowledge-bases/{kb}', [KnowledgeBaseController::class, 'update']);
+        Route::delete('knowledge-bases/{kb}', [KnowledgeBaseController::class, 'destroy']);
+        Route::get('knowledge-bases/{kb}/files', [KnowledgeBaseController::class, 'files']);
+        Route::post('knowledge-bases/{kb}/files', [KnowledgeBaseController::class, 'storeFile']);
+        Route::delete('knowledge-bases/{kb}/files/{file}', [KnowledgeBaseController::class, 'destroyFile']);
+        Route::post('knowledge-bases/{kb}/files/{file}/reprocess', [KnowledgeBaseController::class, 'reprocessFile']);
+        Route::get('knowledge-bases/{kb}/shares', [KnowledgeBaseController::class, 'shares']);
+        Route::post('knowledge-bases/{kb}/shares', [KnowledgeBaseController::class, 'storeShare']);
+        Route::delete('knowledge-bases/{kb}/shares/{share}', [KnowledgeBaseController::class, 'destroyShare']);
+        Route::put('knowledge-bases/{kb}/share-level', [KnowledgeBaseController::class, 'putShareLevel']);
+        Route::get('knowledge-bases/{kb}/agents', [KnowledgeBaseController::class, 'agents']);
+        Route::post('knowledge-bases/{kb}/agents', [KnowledgeBaseController::class, 'storeAgent']);
+        Route::delete('knowledge-bases/{kb}/agents/{agent}', [KnowledgeBaseController::class, 'destroyAgent']);
     });
 });
 
