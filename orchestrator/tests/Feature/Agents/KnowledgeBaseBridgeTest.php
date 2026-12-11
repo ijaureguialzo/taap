@@ -5,13 +5,12 @@ namespace Tests\Feature\Agents;
 use App\Models\Agent;
 use App\Models\AgentToken;
 use App\Models\KnowledgeBase;
-use App\Models\KnowledgeBaseChunk;
-use App\Models\KnowledgeBaseFile;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
@@ -161,9 +160,9 @@ class KnowledgeBaseBridgeTest extends TestCase
         $kb = $this->connectedKb('KB sqlite');
         $provider = ModelProvider::factory()->create(['type' => 'openai', 'base_url' => 'http://gw.local:8000/v1']);
         $model = Model::factory()->create(['provider_id' => $provider->id, 'model_id' => 'emb', 'capabilities' => ['embedding'], 'embedding_dim' => 4]);
-        app(\App\Support\Settings::class)->setEmbeddingModelId($model->id);
+        app(Settings::class)->setEmbeddingModelId($model->id);
 
-        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response([
+        Http::fake(['*' => Http::response([
             'data' => [['index' => 0, 'embedding' => [0.1, 0.2, 0.3, 0.4]]],
         ], 200)]);
 
@@ -196,9 +195,9 @@ class KnowledgeBaseBridgeTest extends TestCase
         $kb = $this->connectedKb('KB consulta');
         $provider = ModelProvider::factory()->create(['type' => 'openai', 'base_url' => 'http://gw.local:8000/v1', 'api_key' => 'sk-test']);
         $model = Model::factory()->create(['provider_id' => $provider->id, 'model_id' => 'emb-q', 'capabilities' => ['embedding'], 'embedding_dim' => 4]);
-        app(\App\Support\Settings::class)->setEmbeddingModelId($model->id);
+        app(Settings::class)->setEmbeddingModelId($model->id);
 
-        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response([
+        Http::fake(['*' => Http::response([
             'data' => [['index' => 0, 'embedding' => [0.1, 0.2, 0.3, 0.4]]],
         ], 200)]);
 
@@ -206,7 +205,7 @@ class KnowledgeBaseBridgeTest extends TestCase
 
         $response->assertOk();
         // el servidor HTTP fue llamado con la consulta
-        \Illuminate\Support\Facades\Http::assertSent(fn ($req) => str_contains($req->url(), '/embeddings'));
+        Http::assertSent(fn ($req) => str_contains($req->url(), '/embeddings'));
         // sqlite: búsqueda no disponible → error legible
         $this->assertStringContainsString('búsqueda vectorial', $response->json('error.message'));
     }

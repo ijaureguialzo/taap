@@ -5,7 +5,7 @@ return [
     'models' => 'Modeloak',
     'providers' => 'Eskaintzaileak',
     'mcp' => 'MCP',
-'knowledge' => 'Ezagutza-baseak',
+    'knowledge' => 'Ezagutza-baseak',
     'files' => 'Fitxak',
     'health' => 'Osa',
     'settings' => 'Sistemaren ezarpenak',

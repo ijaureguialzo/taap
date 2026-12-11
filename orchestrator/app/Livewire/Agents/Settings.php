@@ -3,16 +3,14 @@
 namespace App\Livewire\Agents;
 
 use App\Agents\AgentManager;
-use App\Enums\AgentRuntime;
 use App\Agents\EgressSync;
 use App\Enums\FsMountMode;
 use App\Jobs\BridgeApplyConfig;
 use App\Models\Agent;
-use App\Models\AgentMemory;
-use App\Models\UserMemoryRoom;
 use App\Models\KnowledgeBase;
 use App\Models\Model;
 use App\Models\User;
+use App\Models\UserMemoryRoom;
 use App\Services\AuditLogger;
 use App\Services\FileSystemException;
 use App\Services\FilesystemService;
@@ -311,7 +309,7 @@ class Settings extends Component
      * raiz fisica. El prefijo /fs del punto de montaje del agente es
      * interno del contenedor y no se muestra.
      */
-    protected function fsDisplayPath(\App\Models\User $user, string $path, string $ownerHome): string
+    protected function fsDisplayPath(User $user, string $path, string $ownerHome): string
     {
         if ($user->isAdmin()) {
             return $path;

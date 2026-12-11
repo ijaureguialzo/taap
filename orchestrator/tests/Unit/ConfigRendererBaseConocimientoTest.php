@@ -5,10 +5,11 @@ namespace Tests\Unit;
 use App\Agents\ConfigRenderer;
 use App\Models\Agent;
 use App\Models\AgentToken;
-use App\Models\User;
 use App\Models\Model;
 use App\Models\ModelProvider;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Symfony\Component\Yaml\Yaml;
 use Tests\TestCase;
 
 /**
@@ -76,7 +77,7 @@ class ConfigRendererBaseConocimientoTest extends TestCase
         $base = $this->base();
         (new ConfigRenderer($base))->render($agent);
 
-        $parsed = \Symfony\Component\Yaml\Yaml::parse(file_get_contents($base.'/'.$agent->id.'/data/config.yaml'));
+        $parsed = Yaml::parse(file_get_contents($base.'/'.$agent->id.'/data/config.yaml'));
         $this->assertArrayHasKey('base_conocimiento', $parsed['mcp_servers']);
         $this->assertStringContainsString('?server=base_conocimiento', $parsed['mcp_servers']['base_conocimiento']['url']);
         $this->assertStringContainsString('Bearer ', $parsed['mcp_servers']['base_conocimiento']['headers']['Authorization']);

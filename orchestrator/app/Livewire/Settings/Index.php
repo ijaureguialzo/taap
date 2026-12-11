@@ -2,11 +2,12 @@
 
 namespace App\Livewire\Settings;
 
-use App\Models\Model;
-use App\Models\User;
 use App\Jobs\KnowledgeReembed;
-use App\Services\AuditLogger;
+use App\Models\Model;
+use App\Models\ModelProvider;
+use App\Models\User;
 use App\Models\UserMemoryRoom;
+use App\Services\AuditLogger;
 use App\Support\Settings;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -208,7 +209,7 @@ class Index extends Component
         // visión = solo models con capability vision.
         $embeddingModels = $models->filter(
             fn (Model $m) => $m->isEmbedding()
-                && in_array($m->provider?->type, \App\Models\ModelProvider::OPENAI_COMPATIBLE_TYPES, true)
+                && in_array($m->provider?->type, ModelProvider::OPENAI_COMPATIBLE_TYPES, true)
         )->values();
         $visionModels = $models->filter(
             fn (Model $m) => in_array('vision', $m->capabilityList(), true)

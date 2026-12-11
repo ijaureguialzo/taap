@@ -8,6 +8,7 @@ use App\Models\AgentToken;
 use App\Models\KnowledgeBase;
 use App\Models\McpServer;
 use App\Models\Model;
+use App\Models\ModelProvider;
 use App\Services\EmbeddingClient;
 use App\Support\DockerClient;
 use App\Support\Settings;
@@ -314,7 +315,7 @@ class McpBridgeController extends Controller
     }
 
     /**
-     * @return array{provider: \App\Models\ModelProvider, model: Model}|null
+     * @return array{provider: ModelProvider, model: Model}|null
      */
     protected function embeddingInfo(): ?array
     {

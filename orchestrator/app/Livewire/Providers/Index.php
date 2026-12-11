@@ -7,9 +7,9 @@ use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Services\AuditLogger;
 use App\Support\UpstreamIdentity;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
@@ -318,7 +318,6 @@ class Index extends Component
      * valor contiene un token de imagen/visión.
      *
      * @param  array<string, mixed>  $source
-     * @return bool
      */
     protected function modalitiesHint(array $source, string $key): bool
     {

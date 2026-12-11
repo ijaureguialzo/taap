@@ -3,11 +3,11 @@
 namespace App\Livewire\Models;
 
 use App\Models\Model;
-use App\Services\AuditLogger;
-use Illuminate\Support\Facades\DB;
 use App\Models\ModelProvider;
+use App\Services\AuditLogger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 

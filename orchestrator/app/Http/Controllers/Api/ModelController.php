@@ -7,9 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Services\AuditLogger;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ModelController extends Controller
