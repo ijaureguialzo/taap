@@ -57,6 +57,6 @@
 
 ## 10. Verificación final
 
-- [ ] 10.1 Ejecutar `php artisan test` completo + `vendor/bin/pint` y verificar que ningún test falla
-- [ ] 10.2 Revisar la checklist de la spec con `openspec validate knowledge-bases --strict` y verificar que no hay warnings en la spec nueva ni en los del catálogo de modelos ni del backup
-- [ ] 10.3 Documentar KB en `docs/deployment.md` (backup/restore, settings, volumen) y verificar que la documentación coincide con la implementación
+- [x] 10.1 Ejecutar `php artisan test` completo + `vendor/bin/pint` y verificar que ningún test falla
+- [x] 10.2 Revisar la checklist de la spec con `openspec validate knowledge-bases --strict` y verificar que no hay warnings en la spec nueva ni en los del catálogo de modelos ni del backup
+- [x] 10.3 Documentar KB en `docs/deployment.md` (backup/restore, settings, volumen) y verificar que la documentación coincide con la implementación
