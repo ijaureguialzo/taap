@@ -29,7 +29,7 @@
 
 ## 5. Web UI de KBs y agentes
 
-- [ ] 5.1 Añadir las rutas `/kb` y `/kb/{kb}` (listado + detalle, subida y reprocesado, listado de archivos con estados, gestión de shares, agentes conectados) y verificar con feature tests de vistas
+- [x] 5.1 Añadir las rutas `/kb` y `/kb/{kb}` (listado + detalle, subida y reprocesado, listado de archivos con estados, gestión de shares, agentes conectados) y verificar con feature tests de vistas
 - [x] 5.2 Añadir la sección "Bases de conocimiento" en ajustes del agente con checkboxes de conexión (patrón FS mounts/MCP) y verificar con feature test de conexión/desconexión
 - [x] 5.3 Añadir el bloque de prompt del agente con las bases conectadas (`promptWithFs`-style) y verificar con test del renderizado del prompt
 
