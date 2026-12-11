@@ -406,6 +406,65 @@ re-asegura. Solo un cambio de mounts (carpetas del agente, raíz) requiere
 el `taap:agents:reprovision` o el **Reiniciar** de cada ficha (que aplica
 el mismo flujo).
 
+## Bases de conocimiento
+
+Las bases de conocimiento (`knowledge-bases`) permiten a los agentes
+consultar documentación de referencia de forma controlada: archivos se
+convierten a texto (Markdown/PDF/DOCX/PPTX/XLSX/HTML/CSV/JSON/XML/EPUB/ZIP
+vía MarkItDown; JPEG/PNG vía el modelo global de visión), se chunkean y se
+embeben en pgvector (`knowledge_base_chunks`, índice HNSW de coseno) para
+qúe los agentes consulten vía el servidor MCP `base_conocimiento`.
+
+- **Web**: `/kb` (listado + alta) y `/kb/{kb}` (archivos con estado,
+  reprocesado, shares, agentes conectados). La conexión de una KB a un
+  agente se hace desde «Ajustes avanzados» del agente (sección Bases de
+  conocimiento).
+- **Ajustes del sistema** (admin): `knowledge.embedding_model` (solo
+  proveedores OpenAI-compatible con capability `embedding`) y
+  `knowledge.vision_model` (modelos con capability `vision`). Cambiar el
+  modelo de embeddings re-embebe todas las KBs (job
+  `KnowledgeReembed` en cola).
+- **Archivos originales**: `/data/kb/<slug>/` (volumen `TAAP_KB_ROOT`,
+  defecto `/var/lib/taap/kb`, montado en `/data/kb` en orquestador y cola).
+- **Compartición**: owner/admin con control total; shares por usuario
+  (`read` | `read_write`) + alcance "todos" (`share_level`).
+
+### API v1 de bases de conocimiento
+
+Autenticación por token Sanctum (`Authorization: Bearer …`). Mismos
+permisos que la web (404 si no hay acceso; 403 si falta permiso de
+escritura; 422 en validación; 413 al superar el tope de subida).
+
+| Recurso | Método | Descripción | Respuesta |
+|---|---|---|---|
+| `/api/v1/knowledge-bases` | GET | Listado de KBs del usuario | 200 `{knowledge_bases: [...]}` |
+| `/api/v1/knowledge-bases` | POST | Alta (`{name, description?}`) | 201 `{knowledge_base: {...}}` |
+| `/api/v1/knowledge-bases/{kb}` | GET | Detalle | 200 `{knowledge_base: {...}}` |
+| `/api/v1/knowledge-bases/{kb}` | PUT | Edición (`{name, description?}`) | 200 `{knowledge_base: {...}}` |
+| `/api/v1/knowledge-bases/{kb}` | DELETE | Borrado (owner/admin/read_write) | 200 `{ok: true}` |
+| `/api/v1/knowledge-bases/{kb}/files` | GET | Listado de archivos | 200 `{files: [...]}` |
+| `/api/v1/knowledge-bases/{kb}/files` | POST | Subida multipart (`file`) | 201 `{file: {...}}` (ingesta encolada) |
+| `/api/v1/knowledge-bases/{kb}/files/{file}` | DELETE | Borrado de archivo | 200 `{ok: true}` |
+| `/api/v1/knowledge-bases/{kb}/files/{file}/reprocess` | POST | Reprocesado (encola `KnowledgeIngest`) | 200 `{file: {...}}` |
+| `/api/v1/knowledge-bases/{kb}/shares` | GET | Shares + alcance | 200 `{share_level, shares: [...]}` |
+| `/api/v1/knowledge-bases/{kb}/shares` | POST | Añadir/actualizar share (`{user_id, level}`) | 201 `{share: {...}}` |
+| `/api/v1/knowledge-bases/{kb}/shares/{share}` | DELETE | Quitar share | 200 `{ok: true}` |
+| `/api/v1/knowledge-bases/{kb}/share-level` | PUT | Alcance "todos" (`{share_level: null|read|read_write}`) | 200 `{share_level}` |
+| `/api/v1/knowledge-bases/{kb}/agents` | GET | Agentes conectados | 200 `{agents: [...]}` |
+| `/api/v1/knowledge-bases/{kb}/agents` | POST | Conectar agente (`{agent_id}`) | 201 `{agent: {...}}` |
+| `/api/v1/knowledge-bases/{kb}/agents/{agent}` | DELETE | Desconectar agente | 200 `{ok: true}` |
+
+Respuesta de una KB (`knowledge_base`): `{id, name, slug, description,
+owner_id, owner, share_level, files_count, shares_count, agents_count,
+created_at}`. Respuesta de un archivo (`file`): `{id, knowledge_base_id,
+original_name, mime, path, size_bytes, sha256, status (pending |
+converting | ready | failed), error_message, created_at}`. Respuesta de un
+share (`share`): `{id, user_id, user, level}`. Respuesta de un agente
+(`agent`): `{id, agent_id, agent: {id, name} | null}`.
+
+Los chunks de cada archivo y el índice HNSW no se exponen por la API (son
+internos del pipeline de embeddings).
+
 ## App iOS
 
 - Apertura: `mobile/ios/regenerate.sh` (XcodeGen) y abrir `Taap.xcodeproj`.
