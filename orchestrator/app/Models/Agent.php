@@ -112,9 +112,29 @@ class Agent extends Model
     }
 
     /**
+     * Bases de conocimiento conectadas al agente (knowledge-bases D6).
+     *
+     * @return HasMany<AgentKnowledgeBase, $this>
+     */
+    public function knowledgeBaseConnections(): HasMany
+    {
+        return $this->hasMany(AgentKnowledgeBase::class, 'agent_id');
+    }
+
+    /**
+     * KBs conectadas (vía agent_knowledge_bases).
+     *
+     * @return BelongsToMany<KnowledgeBase, $this>
+     */
+    public function knowledgeBases(): BelongsToMany
+    {
+        return $this->belongsToMany(KnowledgeBase::class, 'agent_knowledge_bases', 'agent_id', 'knowledge_base_id');
+    }
+
+    /**
      * Síntesis entre turnos vigente (agent-memory-and-communication D4).
      *
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne<AgentMemorySynthesis, $this>
+     * @return HasOne<AgentMemorySynthesis, $this>
      */
     public function synthesis(): HasOne
     {
@@ -170,8 +190,6 @@ class Agent extends Model
 
         return $candidate;
     }
-
-
 
     /**
      * Sitios permitidos normalizados (null -> []). Los valores vienen ya
