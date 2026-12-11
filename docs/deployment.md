@@ -51,6 +51,43 @@ Edita `deploy/.env`:
 | `TAAP_PORT` / `TAAP_WS_PORT` | puertos públicos (defecto 8011/8081) |
 | `TAAP_PI_IMAGE` / `TAAP_HERMES_IMAGE` / `TAAP_CLAUDE_IMAGE` / `TAAP_CODEX_IMAGE` / `TAAP_OPENCODE_IMAGE` | nombres de las imágenes de agente (defecto `taap/*:local`) |
 
+### Versiones de imágenes de contenedores
+
+Todo lo que pinta en `deploy/.env` que tenga el prefijo `TAAP_` con su
+sufijo `_VERSION` (o `TAAP_HERMES_BASE_IMAGE`) gobierna las versiones de
+las imágenes de la pila. Son 12 variables agrupadas en una sección única de
+la plantilla (`deploy/env.example`, copia local en `deploy/.env`), cada una
+con su comentario:
+
+| Variable | Defecto | Consumo |
+|---|---|---|
+| `TAAP_POSTGRES_VERSION` | `16` | `pgvector/pgvector:pg<N>` (compose) |
+| `TAAP_TRAEFIK_VERSION` | `3` | `traefik:<N>` (compose) |
+| `TAAP_ALPINE_VERSION` | `3.20` | `FROM alpine:<N>` (egress) |
+| `TAAP_COMPOSER_VERSION` | `2` | `FROM composer:<N>` (orquestador, stage vendor) |
+| `TAAP_NODE_VERSION` | `24` | `FROM node:<N>` (orquestador, stage frontend) y `node:<N>-bookworm` (agentes) |
+| `TAAP_PHP_VERSION` | `8.4` | `FROM php:<N>` (orquestador, stage runtime) |
+| `TAAP_PI_VERSION` | `1.6.0` | `@earendil-works/pi-coding-agent@<N>` |
+| `TAAP_HERMES_BASE_IMAGE` | `nousresearch/hermes-agent:stable` | `FROM <imagen>` (hermes) |
+| `TAAP_CLAUDE_CODE_VERSION` | `2.1.329` | `@anthropic-ai/claude-code@<N>` |
+| `TAAP_AGENT_SDK_VERSION` | `0.3.329` | `@anthropic-ai/claude-agent-sdk@<N>` |
+| `TAAP_CODEX_VERSION` | `0.171.0` | asset de `codex-app-server` (`rust-v<N>`) |
+| `TAAP_OPENCODE_VERSION` | `1.19.6` | `opencode-ai@<N>` |
+
+Los defaults coinciden con los ARGs de los Dockerfiles y los defaults de
+los YAML de compose, así que `make build`/`make images` sin ninguna
+variante en `.env` construye exactamente los valores actuales (CI incluido).
+Para actualizar una versión, edita la variable en `deploy/.env` (no en el
+repo), reconstruye con `make build` y `make images`, y reinicia la pila:
+
+```sh
+make build && make images
+make up
+```
+
+(`make up` recrea los contenedores afectados; las sesiones de los agentes se
+reanudan sola vía el puente.)
+
 ```sh
 make build        # orquestador + egress
 make images       # agentes Pi, Hermes, Claude, Codex y OpenCode (taap/agent-{pi,hermes,claude,codex,opencode}:local)

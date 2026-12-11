@@ -45,11 +45,24 @@ lint: ## Pint (PHP) + build de assets
 	cd orchestrator && npm run build >/dev/null
 
 images: ## Construye las imágenes de agentes (Pi, Hermes, Claude, Codex, OpenCode)
-	docker build -t taap/pi:local agents/pi
-	docker build -t taap/hermes:local agents/hermes
-	docker build -t taap/agent-claude:local agents/claude
-	docker build -t taap/agent-codex:local agents/codex
-	docker build -t taap/agent-opencode:local agents/opencode
+	@set -a; \
+	if [ -f deploy/.env ]; then . ./deploy/.env; fi; \
+	set +a; \
+	docker build --build-arg TAAP_NODE_VERSION=$${TAAP_NODE_VERSION:-24} \
+	  --build-arg TAAP_PI_VERSION=$${TAAP_PI_VERSION:-1.6.0} \
+	  -t "$${TAAP_PI_IMAGE:-taap/pi:local}" agents/pi; \
+	docker build --build-arg TAAP_HERMES_BASE_IMAGE="$${TAAP_HERMES_BASE_IMAGE:-nousresearch/hermes-agent:stable}" \
+	  -t "$${TAAP_HERMES_IMAGE:-taap/hermes:local}" agents/hermes; \
+	docker build --build-arg TAAP_NODE_VERSION=$${TAAP_NODE_VERSION:-24} \
+	  --build-arg TAAP_CLAUDE_CODE_VERSION=$${TAAP_CLAUDE_CODE_VERSION:-2.1.329} \
+	  --build-arg TAAP_AGENT_SDK_VERSION=$${TAAP_AGENT_SDK_VERSION:-0.3.329} \
+	  -t "$${TAAP_CLAUDE_IMAGE:-taap/agent-claude:local}" agents/claude; \
+	docker build --build-arg TAAP_NODE_VERSION=$${TAAP_NODE_VERSION:-24} \
+	  --build-arg TAAP_CODEX_VERSION=$${TAAP_CODEX_VERSION:-0.171.0} \
+	  -t "$${TAAP_CODEX_IMAGE:-taap/agent-codex:local}" agents/codex; \
+	docker build --build-arg TAAP_NODE_VERSION=$${TAAP_NODE_VERSION:-24} \
+	  --build-arg TAAP_OPENCODE_VERSION=$${TAAP_OPENCODE_VERSION:-1.19.6} \
+	  -t "$${TAAP_OPENCODE_IMAGE:-taap/agent-opencode:local}" agents/opencode
 
 shell: ## Shell en el orquestador
 	$(COMPOSE) exec orchestrator sh
