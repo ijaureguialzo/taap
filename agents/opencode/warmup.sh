@@ -22,16 +22,39 @@ for p in taap-oc taap-ant; do
     [ -n "$sid" ] && curl -s -X POST "http://127.0.0.1:4097/session/$sid/prompt_async" -H 'content-type: application/json' -d '{"parts":[{"type":"text","text":"warmup"}],"model":{"providerID":"'$p'","modelID":"warm"}}' >/dev/null
 done
 
-for i in $(seq 1 120); do
-    [ -d /opt/warm-src/opencode/node_modules/@ai-sdk ] && break
-    sleep 3
+# Esperar a que la instalacion se CONSOLIDE, no solo a que aparezca el dir:
+# opencode (bun) mueve y rebautiza node_modules durante la instalacion, asi
+# que el ./@ai-sdk aparece y desaparece segun el estado del bundle. La
+# instalacion es estable cuando los paquetes esperados existen y el tamano
+# de node_modules no cambia entre tres comprobaciones seguidas.
+stable=0
+prev=""
+done_=no
+for i in $(seq 1 60); do
+    if [ -f /opt/warm-src/opencode/node_modules/@ai-sdk/provider/package.json ] \
+       && [ -f /opt/warm-src/opencode/node_modules/effect/package.json ]; then
+        cur=$(du -sh /opt/warm-src/opencode/node_modules 2>/dev/null | cut -f1)
+        if [ -n "$cur" ] && [ "$cur" = "$prev" ]; then
+            stable=$((stable + 1))
+            if [ "$stable" -ge 3 ]; then done_=yes; break; fi
+        else
+            stable=0
+        fi
+        prev="$cur"
+    fi
+    sleep 2
 done
+[ "$done_" = "yes" ] || { echo "warmup: node_modules incompleto" >&2; kill $warmup 2>/dev/null; exit 1; }
 
 # opencode (bun) no siempre contesta al SIGTERM: SIGKILL como red.
 kill $warmup 2>/dev/null
 sleep 2
 kill -9 $warmup 2>/dev/null || true
-[ -d /opt/warm-src/opencode/node_modules/@ai-sdk ] || { echo "warmup: node_modules incompleto" >&2; exit 1; }
+
+# Verificacion final: los paquetes esperados deben estar presentes.
+[ -f /opt/warm-src/opencode/node_modules/@ai-sdk/provider/package.json ] || { echo "warmup: @ai-sdk/provider incompleto" >&2; exit 1; }
+[ -f /opt/warm-src/opencode/node_modules/effect/package.json ] || { echo "warmup: effect incompleto" >&2; exit 1; }
+
 mkdir -p /opt/warm
 cp -a /opt/warm-src/opencode /opt/warm/opencode
 rm -rf /opt/warm-src /opt/warm-data
