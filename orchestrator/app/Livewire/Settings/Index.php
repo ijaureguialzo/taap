@@ -3,8 +3,9 @@
 namespace App\Livewire\Settings;
 
 use App\Models\Model;
-use App\Services\AuditLogger;
 use App\Models\User;
+use App\Jobs\KnowledgeReembed;
+use App\Services\AuditLogger;
 use App\Models\UserMemoryRoom;
 use App\Support\Settings;
 use Illuminate\Contracts\View\View;
@@ -21,6 +22,12 @@ class Index extends Component
 {
     public ?int $modeloCuratorId = null;
 
+    /* Bases de conocimiento (knowledge-bases D9) */
+
+    public ?int $knowledgeEmbeddingModelId = null;
+
+    public ?int $knowledgeVisionModelId = null;
+
     /* Sala de lectura compartida (admin) */
 
     public ?int $salaUserId = null;
@@ -33,6 +40,8 @@ class Index extends Component
     {
         $settings = app(Settings::class);
         $this->modeloCuratorId = $settings->curatorModelId();
+        $this->knowledgeEmbeddingModelId = $settings->embeddingModelId();
+        $this->knowledgeVisionModelId = $settings->visionModelId();
 
         $firstRoom = UserMemoryRoom::query()->orderBy('id')->first();
         if ($firstRoom) {
@@ -40,7 +49,7 @@ class Index extends Component
         }
     }
 
-    /** Guarda el modelo del curador (validado contra el registro). */
+    /** Guarda el modelo del curador + los dos ajustes de bases de conocimiento. */
     public function guardar(): void
     {
         $this->validate([
@@ -59,7 +68,54 @@ class Index extends Component
             return;
         }
 
+        // Ajustes de bases de conocimiento (knowledge-bases D9): validados
+        // con el mismo criterio que el modelo de curador.
+        $settings = app(Settings::class);
+
+        $embeddingError = $settings->validateEmbeddingModel($this->knowledgeEmbeddingModelId);
+        if ($embeddingError !== null) {
+            $this->addError('knowledgeEmbeddingModelId', __('settings.knowledge_embedding_invalid'));
+
+            return;
+        }
+
+        $visionError = $settings->validateVisionModel($this->knowledgeVisionModelId);
+        if ($visionError !== null) {
+            $this->addError('knowledgeVisionModelId', __('settings.knowledge_vision_invalid'));
+
+            return;
+        }
+
+        $oldEmbedding = $settings->embeddingModelId();
+        $oldVision = $settings->visionModelId();
+
         app(Settings::class)->setCuratorModelId($this->modeloCuratorId);
+        $settings->setEmbeddingModelId($this->knowledgeEmbeddingModelId);
+        $settings->setVisionModelId($this->knowledgeVisionModelId);
+
+        // Auditoría de los cambios de ajustes de bases de conocimiento.
+        $user = Auth::user();
+        if ($user) {
+            if ($oldEmbedding !== $this->knowledgeEmbeddingModelId) {
+                app(AuditLogger::class)->log($user, 'knowledge.embedding_model_changed', 'settings', 'knowledge.embedding_model', [
+                    'from' => $oldEmbedding,
+                    'to' => $this->knowledgeEmbeddingModelId,
+                ]);
+            }
+            if ($oldVision !== $this->knowledgeVisionModelId) {
+                app(AuditLogger::class)->log($user, 'knowledge.vision_model_changed', 'settings', 'knowledge.vision_model', [
+                    'from' => $oldVision,
+                    'to' => $this->knowledgeVisionModelId,
+                ]);
+            }
+        }
+
+        // El cambio del modelo de embeddings invalida los vectores: encolar
+        // el re-embedding (KnowledgeReembed corre en la cola).
+        if ($this->knowledgeEmbeddingModelId !== null && $oldEmbedding !== $this->knowledgeEmbeddingModelId) {
+            KnowledgeReembed::dispatch();
+        }
+
         session()->flash('success', __('settings.system_saved'));
     }
 
@@ -147,6 +203,17 @@ class Index extends Component
     {
         $models = Model::with('provider')->orderBy('name')->get();
 
+        // Selectors de bases de conocimiento (knowledge-bases D9):
+        // embeddings = solo openai-compatible + capability embedding;
+        // visión = solo models con capability vision.
+        $embeddingModels = $models->filter(
+            fn (Model $m) => $m->isEmbedding()
+                && in_array($m->provider?->type, \App\Models\ModelProvider::OPENAI_COMPATIBLE_TYPES, true)
+        )->values();
+        $visionModels = $models->filter(
+            fn (Model $m) => in_array('vision', $m->capabilityList(), true)
+        )->values();
+
         $usersWithRooms = User::query()
             ->whereHas('memoryRooms')
             ->withCount('memoryRooms')
@@ -162,6 +229,8 @@ class Index extends Component
 
         return view('livewire.settings.index', [
             'models' => $models,
+            'embeddingModels' => $embeddingModels,
+            'visionModels' => $visionModels,
             'usersWithRooms' => $usersWithRooms,
             'salaRows' => $rows,
             'selectedRooms' => $this->salaUserId

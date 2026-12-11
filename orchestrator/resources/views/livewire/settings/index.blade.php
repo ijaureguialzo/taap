@@ -26,6 +26,42 @@
         </div>
     </div>
 
+    {{-- Bases de conocimiento (knowledge-bases D9) --}}
+    <div class="card mb-4" style="max-width: 860px">
+        <div class="card-header"><x-icon name="book-open" class="me-1" />{{ __('settings.knowledge_title') }}</div>
+        <div class="card-body">
+            <p class="small text-muted">{{ __('settings.knowledge_hint') }}</p>
+            <div class="mb-3">
+                <label class="form-label small" for="knowledge-embedding">{{ __('settings.knowledge_embedding_label') }}</label>
+                <select id="knowledge-embedding" wire:model="knowledgeEmbeddingModelId" class="form-select">
+                    <option value="">— {{ __('settings.knowledge_embedding_none') }}</option>
+                    @foreach ($embeddingModels as $m)
+                        <option value="{{ $m->id }}">{{ $m->name }} ({{ $m->provider?->name }})</option>
+                    @endforeach
+                </select>
+                @error('knowledgeEmbeddingModelId')
+                    <small class="text-danger d-block">{{ $message }}</small>
+                @enderror
+            </div>
+            <div class="mb-3">
+                <label class="form-label small" for="knowledge-vision">{{ __('settings.knowledge_vision_label') }}</label>
+                <select id="knowledge-vision" wire:model="knowledgeVisionModelId" class="form-select">
+                    <option value="">— {{ __('settings.knowledge_vision_none') }}</option>
+                    @foreach ($visionModels as $m)
+                        <option value="{{ $m->id }}">{{ $m->name }} ({{ $m->provider?->name }})</option>
+                    @endforeach
+                </select>
+                @error('knowledgeVisionModelId')
+                    <small class="text-danger d-block">{{ $message }}</small>
+                @enderror
+            </div>
+            <button class="btn btn-primary btn-sm" wire:click="guardar"><x-icon name="check-lg" class="me-1" />{{ __('actions.save') }}</button>
+            <p class="small text-muted mt-3 mb-0">{{ __('settings.knowledge_embedding_current', ['model' => $embeddingModels->firstWhere('id', $knowledgeEmbeddingModelId)?->name ?? __('settings.knowledge_embedding_none')]) }}</p>
+            <p class="small text-muted mt-1 mb-0">{{ __('settings.knowledge_vision_current', ['model' => $visionModels->firstWhere('id', $knowledgeVisionModelId)?->name ?? __('settings.knowledge_vision_none')]) }}</p>
+            <p class="small text-muted mt-1 mb-0">{{ __('settings.knowledge_embedding_reembed_note') }}</p>
+        </div>
+    </div>
+
     {{-- Sala de lectura compartida (admin) --}}
     <div class="card mb-4" style="max-width: 860px">
         <div class="card-header"><x-icon name="bookmarks" class="me-1" />{{ __('settings.room_title') }}</div>

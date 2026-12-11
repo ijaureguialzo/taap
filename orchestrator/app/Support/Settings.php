@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Model;
+use App\Models\ModelProvider;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
@@ -62,6 +64,100 @@ class Settings
     public function setRegistrationEnabled(bool $enabled): void
     {
         $this->set('registration_enabled', $enabled ? 'true' : 'false');
+    }
+
+    /* Bases de conocimiento (knowledge-bases D9): modelo de embeddings y modelo de visión. */
+
+    /**
+     * Modelo de embeddings global (id de la fila `models`), o null si no hay
+     * modelo configurado. La BD gana sobre la config.
+     */
+    public function embeddingModelId(): ?int
+    {
+        $raw = $this->get('knowledge.embedding_model');
+
+        if (filled($raw)) {
+            return (int) $raw;
+        }
+
+        $fromConfig = config('taap.knowledge.embedding_model');
+
+        return filled($fromConfig) ? (int) $fromConfig : null;
+    }
+
+    public function setEmbeddingModelId(?int $id): void
+    {
+        $this->set('knowledge.embedding_model', $id === null ? null : (string) $id);
+    }
+
+    /**
+     * Modelo de visión global (id de la fila `models`), o null si no hay
+     * modelo configurado. La BD gana sobre la config.
+     */
+    public function visionModelId(): ?int
+    {
+        $raw = $this->get('knowledge.vision_model');
+
+        if (filled($raw)) {
+            return (int) $raw;
+        }
+
+        $fromConfig = config('taap.knowledge.vision_model');
+
+        return filled($fromConfig) ? (int) $fromConfig : null;
+    }
+
+    public function setVisionModelId(?int $id): void
+    {
+        $this->set('knowledge.vision_model', $id === null ? null : (string) $id);
+    }
+
+    /**
+     * Valida el modelo de embeddings: debe existir, tener la capability
+     * `embedding`, ser de un proveedor openai-compatible y declarar su
+     * dimensión (knowledge-bases D9/D11). Devuelve el mensaje de error o
+     * null si es válido.
+     */
+    public function validateEmbeddingModel(?int $id): ?string
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        $model = Model::with('provider')->find($id);
+
+        if (! $model || ! $model->isEmbedding()) {
+            return 'El modelo no tiene la capability embedding.';
+        }
+
+        if (! in_array($model->provider?->type, ModelProvider::OPENAI_COMPATIBLE_TYPES, true)) {
+            return 'Los modelos de embeddings solo son válidos sobre proveedores OpenAI-compatible.';
+        }
+
+        if (empty($model->embedding_dim)) {
+            return 'El modelo de embeddings debe declarar su dimensión.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Valida el modelo de visión: debe existir y tener la capability
+     * `vision` (knowledge-bases D9). Devuelve el mensaje de error o null.
+     */
+    public function validateVisionModel(?int $id): ?string
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        $model = Model::with('provider')->find($id);
+
+        if (! $model || ! in_array('vision', $model->capabilityList(), true)) {
+            return 'El modelo no tiene la capability vision.';
+        }
+
+        return null;
     }
 
     /* Memoria (agent-memory-and-communication): modelo del curador. */

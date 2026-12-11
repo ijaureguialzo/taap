@@ -231,6 +231,23 @@ return [
         'curator_model' => env('TAAP_MEMORY_CURATOR_MODEL'),
     ],
 
+    /* Bases de conocimiento (knowledge-bases D9): modelo de embeddings y
+       modelo de visión globales. Ambos son ID de la fila `models`; la BD
+       (ajuste del sistema) gana sobre la config. `embedding_model` solo
+       acepta modelos con capability `embedding` (proveedores OpenAI-
+       compatible); sin él, la KB no admite ingesta (error claro). */
+    'knowledge' => [
+        // Clave knowledge.embedding_model (BD) — set by admin settings.
+        'embedding_model' => env('TAAP_KNOWLEDGE_EMBEDDING_MODEL'),
+        // Clave knowledge.vision_model (BD) — set by admin settings.
+        'vision_model' => env('TAAP_KNOWLEDGE_VISION_MODEL'),
+        // Raiz del directorio de archivos originales (D2): dentro del
+        // contenedor, /data/kb (mismo bind que fs_base).
+        'kb_base' => env('TAAP_KB_BASE', '/data/kb'),
+        // Raiz del directorio de archivos originales (via daemon/host — backup).
+        'kb_host_base' => env('TAAP_KB_HOST_BASE', env('TAAP_KB_ROOT', '/var/lib/taap/kb')),
+    ],
+
     /* Model Proxy: los agentes llaman al orquestador con su token de agente;
        las claves reales de proveedor solo viven en el orquestador. */
     'proxy' => [
