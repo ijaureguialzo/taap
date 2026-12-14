@@ -7,7 +7,7 @@ Registro inmutable de las acciones críticas de administrador (usuarios, proveed
 ## Requirements
 
 ### Requirement: Auditable admin actions
-El sistema SHALL registrar, de forma atómica con la operación admin correspondiente, una entrada de auditoría para cada operación admin aplicable: `user.created`, `user.updated`, `user.disabled`, `user.reactivated`, `user.password_reset`, `user.deleted`, `registration.toggled`, `provider.created`, `provider.updated`, `provider.deleted`, `model.created`, `model.updated`, `model.deleted`, `mcp.created`, `mcp.updated`, `mcp.deleted`, `agent.destroyed`.
+El sistema SHALL registrar, de forma atómica con la operación admin correspondiente, una entrada de auditoría para cada operación admin aplicable: `user.created`, `user.updated`, `user.disabled`, `user.reactivated`, `user.password_reset`, `user.deleted`, `registration.toggled`, `provider.created`, `provider.updated`, `provider.deleted`, `model.created`, `model.updated`, `model.deleted`, `mcp.created`, `mcp.updated`, `mcp.deleted`, `agent.destroyed`, `agent.approval.granted`, `agent.approval.revoked`.
 
 #### Scenario: User deletion
 - **WHEN** un admin borra a un usuario
@@ -20,6 +20,14 @@ El sistema SHALL registrar, de forma atómica con la operación admin correspond
 #### Scenario: Same-request atomicity
 - **WHEN** un admin completa una operación auditable (p. ej. crear un usuario)
 - **THEN** la entrada de auditoría existe en la misma transacción que el cambio de recurso
+
+#### Scenario: Grant granted
+- **WHEN** un usuario aprueba «siempre» una invocación (grant persistido del agente)
+- **THEN** el sistema registra la entrada con actor (el usuario que otorgó el grant), la acción `agent.approval.granted`, el objetivo (id del agente) y el momento, con la descripción legible guardada junto al grant en los metadatos
+
+#### Scenario: Grant revoked
+- **WHEN** un usuario revoca un grant del agente (desde la web o la API)
+- **THEN** el sistema registra la entrada con actor (el usuario que revocó), la acción `agent.approval.revoked`, el objetivo (id del agente) y el momento, con la descripción legible de la invocación revocada en los metadatos
 
 ### Requirement: Audit log browsing
 El administrador SHALL poder consultar el log de auditoría en la web (con filtros por actor, acción, objetivo y rango de fechas) y vía API v1 (`GET /api/v1/audit`), con paginación; la consulta SHALL estar restringida a admins.

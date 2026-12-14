@@ -52,7 +52,7 @@ Cuando el runtime solicite aprobación para una acción, el sistema SHALL presen
 
 #### Scenario: Approve always
 - **WHEN** el usuario selecciona «permitir siempre»
-- **THEN** el sistema persiste un grant de comando exacto para el agente y el mismo comando se auto-aprueba en usos posteriores
+- **THEN** el sistema persiste un grant de la invocación exacta (herramienta + input normalizado) para el agente y la misma invocación se auto-aprueba en usos posteriores
 
 #### Scenario: Approve from mobile
 - **WHEN** el usuario está en la aplicación móvil y el agente solicita una aprobación
@@ -84,6 +84,28 @@ El sistema SHALL persistir los grants de «permitir siempre» como comandos exac
 #### Scenario: Grants are per-agent
 - **WHEN** un usuario tiene dos agentes y aprueba «siempre» el mismo comando en uno
 - **THEN** el comando se auto-aprueba en el agente aprobado y sigue pidiendo dialog en el otro
+
+### Requirement: Exact-call grants persistence
+El sistema SHALL persistir cada grant como la **invocación exacta normalizada** que el runtime emitió en el `approval.request` (herramienta + input, tal como los emite el runtime en su payload), regenerándolo en `/data/approvals.json` en cada grant o revocación, y SHALL ser leído fail-closed por el runtime en cada `canUseTool`. Los agentes que no emitan `grant_key` en el `approval.request` (p. ej. runtime Pi) SHALL NOT persistir grants de este mecanismo.
+
+#### Scenario: Grant key stable across formatting
+- **WHEN** el usuario aprueba «siempre» «git status» y el agente ejecuta «git  status» (doble espacio)
+- **THEN** la invocación se auto-aprueba sin volver a pedir dialog (la normalización colapsa los espacios internos)
+
+#### Scenario: Grant distinct for different invocations
+- **WHEN** el usuario aprueba «siempre» «git status» y el agente ejecuta «git log»
+- **THEN** «git log» vuelve a pedir dialog
+
+### Requirement: Grant visibility and revocation
+Los grants SHALL ser visibles en la ficha del agente y en la API v1 (lista con la descripción legible guardada junto al grant), y revocables desde ambos.
+
+#### Scenario: Grant visible in web
+- **WHEN** un usuario aprueba «siempre» una invocación y abre después la ficha del agente
+- **THEN** la lista de grants del agente muestra la descripción legible guardada junto al grant, con una acción de revocar
+
+#### Scenario: Grant revoked via API
+- **WHEN** el usuario llama a la API de grants del agente (revocar un grant existente)
+- **THEN** la invocación deja de auto-aprobarse en el siguiente uso y la lista de grants del agente la refleja
 
 ### Requirement: Pending approval resolved on restart
 Cuando un agente se reinicia — por cambio de configuración, comando manual o recreación —, el sistema SHALL resolver las aprobaciones pendientes del agente (igual que al detenerse) y los clientes SHALL dejar de mostrar la tarjeta de aprobación fantasma en el chat.
