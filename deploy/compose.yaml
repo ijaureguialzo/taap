@@ -26,7 +26,11 @@ services:
       POSTGRES_USER: ${DB_USER:-taap}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-taap}
     volumes:
-      - taap_pgdata:/var/lib/postgresql/data
+      # pg18+ guarda los datos en /var/lib/postgresql/<major>/docker
+      # (formato compatible con pg_ctlcluster); el único mount va en la
+      # raiz para no quedar basura en el mount viejo (ver docker-library/
+      # postgres#37).
+      - taap_pgdata:/var/lib/postgresql
     networks:
       # IP fijo: sin ella, al recrear postgres (p. ej. tras `down`) lo
       # primero que entra en la red captura 10.163.3.2 de egress y el
