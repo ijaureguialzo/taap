@@ -77,6 +77,8 @@ export function bootSidecar(deps = {}) {
     configPath: deps.configPath,
     stateFile: deps.stateFile,
     timeoutMs: deps.timeoutMs,
+    approvalsFile: deps.approvalsFile,
+    agentId: deps.agentId,
     exit: () => {},
   });
   return {

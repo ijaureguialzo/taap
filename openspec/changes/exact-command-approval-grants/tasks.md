@@ -8,7 +8,7 @@
 ## 2. Protocolo y sidecar Claude
 
 - [x] 2.1 Sidecar: nuevo `grant_key`/`display` en el payload de `approval.request` (`approvals.mjs`; normalización D2 — `toolName\n` + canonical JSON) — test node: el evento lleva `grant_key`/`display` y la normalización es estable (`git  status` == `git status`)
-- [ ] 2.2 Sidecar: `canUseTool` lee `/data/approvals.json` en cada llamada (fail-closed), calcula el `grant_key` y auto-aprueba si hay match; si no, cae en el flujo de aprobación existente (`approvals.mjs` + `turn.mjs`) — test node: grant presente ⇒ `behavior: allow`; fichero ausente/corrupto ⇒ dialog; grant exacto para «git status» no aprueba «git log»
+- [x] 2.2 Sidecar: `canUseTool` lee `/data/approvals.json` en cada llamada (fail-closed), calcula el `grant_key` y auto-aprueba si hay match; si no, cae en el flujo de aprobación existente (`approvals.mjs` + `turn.mjs`) — test node: grant presente ⇒ `behavior: allow`; fichero ausente/corrupto ⇒ dialog; grant exacto para «git status» no aprueba «git log»
 - [ ] 2.3 Estado de sesión: eliminar la lectura/persistencia de `always_allowed` (`session.mjs`, `index.mjs`, `turn.mjs`); `session_id` persiste — test node: legacy `always_allowed` ignorado, `session_id` sobrevive
 - [ ] 2.4 Adaptador PHP (`ClaudeAdapter.php`): pasar `grant_key`/`display` del payload al `AgentEvent::approvalRequest` (extensión opcional de la fábrica) — test unitario del adapter con los nuevos campos
 

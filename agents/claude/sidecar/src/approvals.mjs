@@ -19,6 +19,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { displayFor, grantKeyFor } from './normalize.mjs';
+import { loadGrants } from './grants.mjs';
 
 export class ApprovalGate {
   /**
@@ -26,10 +27,14 @@ export class ApprovalGate {
    *          timeoutMs: number, now?: () => Date}} deps
    *   `emit` publica el evento (el sidecar lo volca a stdout).
    */
-  constructor({ emit, timeoutMs, now = () => new Date() }) {
+  constructor({ emit, timeoutMs, now = () => new Date(), approvalsFile = null, agentId = null }) {
     this.emit = emit;
     this.timeoutMs = timeoutMs;
     this.now = now;
+    /** @type {string|null} fichero derivado de grants (/data/approvals.json) */
+    this.approvalsFile = approvalsFile;
+    /** @type {number|null} agente del proceso (TAAP_AGENT_ID) */
+    this.agentId = agentId;
     /** @type {Map<string, {resolve: (r: object) => void, timer: NodeJS.Timeout, tool: string, runId: string|null, at: Date}>} */
     this.pending = new Map();
   }
@@ -44,6 +49,14 @@ export class ApprovalGate {
    * @returns {Promise<object>} PermissionResult del SDK
    */
   async canUseTool(toolName, input, options, ctx) {
+    // Grants exactos (D4): se leen en CADA invocación; un match auto-aprueba
+    // (user_permanent) sin emitir approval.request. Cualquier anomalía en el
+    // fichero -> conjunto vacío -> flujo de aprobación existente.
+    const grantKey = grantKeyFor(toolName, input ?? {});
+    if (this.approvalsFile !== null && loadGrants(this.approvalsFile, this.agentId).has(grantKey)) {
+      return { behavior: 'allow', updatedInput: input, decisionClassification: 'user_permanent' };
+    }
+
     const approvalId = randomUUID();
     const at = this.now();
 

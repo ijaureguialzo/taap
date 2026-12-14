@@ -22,9 +22,24 @@ import { query as realQuery } from '@anthropic-ai/claude-agent-sdk';
 
 import { PROTOCOL_VERSION, decodeCommand, encodeEvent } from './protocol.mjs';
 import { DEFAULTS, loadConfig } from './config.mjs';
+import path from 'node:path';
+
 import { loadSession, saveSession } from './session.mjs';
 import { ApprovalGate } from './approvals.mjs';
 import { runTurn } from './turn.mjs';
+
+/**
+ * Agente del proceso (TAAP_AGENT_ID, inyectado por el orquestador en el
+ * contenedor). null si no se conoce: el sidecar pierde la capacidad de
+ * auto-aprobar (fail-closed).
+ */
+function parseAgentId(raw) {
+  if (raw === undefined || raw === null || raw === '') {
+    return null;
+  }
+  const n = Number.parseInt(String(raw), 10);
+  return Number.isFinite(n) ? n : null;
+}
 
 /**
  * @param {{stdin?: NodeJS.ReadableStream, write?: (line: string) => void,
@@ -40,6 +55,8 @@ export function createSidecar(deps = {}) {
   const query = deps.query ?? realQuery;
   const configPath = deps.configPath ?? DEFAULTS.config_file;
   let stateFile = deps.stateFile ?? DEFAULTS.state_file;
+  const approvalsFile = deps.approvalsFile ?? null;
+  const agentId = deps.agentId ?? null;
   const timeoutMs = deps.timeoutMs ?? null;
   const exit = deps.exit ?? ((code) => process.exit(code));
 
@@ -60,8 +77,14 @@ export function createSidecar(deps = {}) {
       approvals = new ApprovalGate({
         emit: emitEvent,
         timeoutMs: timeoutMs ?? cfg.approval_timeout_seconds * 1000,
+        approvalsFile: approvalsFile ?? path.join(path.dirname(stateFile), 'approvals.json'),
+        agentId: agentId ?? parseAgentId(process.env.TAAP_AGENT_ID),
       });
-    } else if (timeoutMs === null) {
+    } else {
+      approvals.approvalsFile = approvalsFile ?? path.join(path.dirname(stateFile), 'approvals.json');
+      approvals.agentId = agentId ?? parseAgentId(process.env.TAAP_AGENT_ID);
+    }
+    if (timeoutMs === null) {
       // El timeout se relee por si cambio en la config (siguiente request
       // lo usara; los ya pendientes conservan el de su creacion).
       approvals.timeoutMs = cfg.approval_timeout_seconds * 1000;
