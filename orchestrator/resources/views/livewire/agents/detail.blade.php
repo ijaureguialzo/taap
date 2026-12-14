@@ -78,6 +78,26 @@
                 </div>
             </div>
 
+            {{-- Grants «siempre» (exact-command-approval-grants 3.3) --}}
+            <div class="card" id="grants-card">
+                <div class="card-header"><x-icon name="check-lg" class="me-1" />{{ __('agents.grants_title') }}</div>
+                <div class="card-body small">
+                    @forelse ($grants as $grant)
+                        <div class="d-flex align-items-center justify-content-between gap-2 py-1 border-bottom">
+                            <span class="flex-grow-1 text-truncate" title="{{ $grant->display }}">{{ $grant->display }}</span>
+                            <span class="text-muted" style="font-size: 0.75rem">{{ $grant->created_at?->format('d/m H:i') }}</span>
+                            <button class="btn btn-outline-danger btn-sm py-0"
+                                    data-confirm="{{ __('agents.grants_revoke_confirm') }}"
+                                    wire:click="revokeGrant({{ $grant->id }})">
+                                {{ __('agents.grants_revoke') }}
+                            </button>
+                        </div>
+                    @empty
+                        <p class="text-muted mb-0">{{ __('agents.grants_empty') }}</p>
+                    @endforelse
+                </div>
+            </div>
+
             {{-- Visor de logs (agent-log-viewer) --}}
             <div class="card" id="logs-card">
                 <div class="card-header d-flex justify-content-between align-items-center">

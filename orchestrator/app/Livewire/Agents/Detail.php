@@ -9,9 +9,11 @@ use App\Enums\AgentStatus;
 use App\Enums\FsMountMode;
 use App\Jobs\BridgeApplyConfig;
 use App\Models\Agent;
+use App\Models\AgentApprovalGrant;
 use App\Models\Model;
 use App\Models\User;
 use App\Services\AgentLogs;
+use App\Services\ApprovalGrantService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
@@ -39,6 +41,9 @@ class Detail extends Component
     public string $logsOutput = '';
 
     public string $logsStatus = 'ok';
+
+    /** @var \Illuminate\Database\Eloquent\Collection<int, AgentApprovalGrant> */
+    public $grants;
 
     public function toggleLogs(): void
     {
@@ -78,6 +83,7 @@ class Detail extends Component
         $this->internet_enabled = $agent->internet_enabled;
         $this->model_id = $agent->model_id;
         $this->liveStatus = $agent->status->value;
+        $this->refreshGrants();
     }
 
     /**
@@ -154,6 +160,32 @@ class Detail extends Component
      * raiz fisica. El prefijo /fs del punto de montaje del agente es
      * interno del contenedor y no se muestra.
      */
+    /**
+     * Revoca un grant (comando exacto) del agente vía ApprovalGrantService
+     * (BD + fichero derivado + auditoría) y refresca la lista.
+     */
+    public function revokeGrant(int $grantId): void
+    {
+        $user = Auth::user();
+        $grant = AgentApprovalGrant::where('agent_id', $this->agent->id)
+            ->whereKey($grantId)
+            ->first();
+
+        if ($grant === null) {
+            return;
+        }
+
+        app(ApprovalGrantService::class)->revoke($this->agent, $grant->grant_key, $user);
+        $this->refreshGrants();
+        session()->flash('success', __('agents.grants_revoked'));
+    }
+
+    /** Refresca los grants visibles (post-revocación / post-mount). */
+    protected function refreshGrants(): void
+    {
+        $this->grants = app(ApprovalGrantService::class)->grantsFor($this->agent)->values();
+    }
+
     protected function fsDisplayPath(User $user, string $path, string $ownerHome): string
     {
         if ($user->isAdmin()) {
@@ -251,6 +283,7 @@ class Detail extends Component
         return view('livewire.agents.detail', [
             'status' => $status,
             'canManage' => $canManage,
+            'grants' => $this->grants,
             'models' => $models,
             'windows' => $windows,
             'capabilities' => $capabilities,

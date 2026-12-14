@@ -101,5 +101,10 @@ return [
     'memory_share' => 'Partaide oroimenak gainerako agenteekin',
     'memory_share_hint' => 'Agentea oroimenak errazten ditu erabiltzailearen kompartida irakurketa gelateran (gainerako agenteek irakurri dezakete; inoren ez dute idatzi ahal izango bertan).',
     'memory_shared' => 'Memoria gelateran partekatua (:count oroime).',
+    'grants_title' => '«Esleku» emandaketak',
+    'grants_empty' => 'Ez dago esleku gabeko grantik.',
+    'grants_revoke' => 'Kendu',
+    'grants_revoke_confirm' => 'Kendu hau grant-a? Komando ondorengo erabileran dialog bat eskatuko du.',
+    'grants_revoked' => 'Grant kenduta.',
     'fs_readonly_hint' => 'Irakurketa soilik (editatu ezaugarria konfigurazioan)',
 ];

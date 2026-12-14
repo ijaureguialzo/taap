@@ -132,6 +132,16 @@ class Agent extends Model
     }
 
     /**
+     * Grants «permitir siempre» (comando exacto) del agente.
+     *
+     * @return HasMany<AgentApprovalGrant, $this>
+     */
+    public function grants(): HasMany
+    {
+        return $this->hasMany(AgentApprovalGrant::class);
+    }
+
+    /**
      * Síntesis entre turnos vigente (agent-memory-and-communication D4).
      *
      * @return HasOne<AgentMemorySynthesis, $this>

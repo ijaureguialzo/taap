@@ -101,6 +101,11 @@ return [
     'memory_share' => 'Share memories with the rest of the agents',
     'memory_share_hint' => "Copies the agent memories into the user's shared read-only room (other agents can read them; nobody can write there).",
     'memory_shared' => 'Memories shared in the room (:count memories).',
+    'grants_title' => 'Always grants',
+    'grants_empty' => 'No always-grants yet.',
+    'grants_revoke' => 'Revoke',
+    'grants_revoke_confirm' => 'Revoke this grant? The command will ask again on the next use.',
+    'grants_revoked' => 'Grant revoked.',
     'fs_readonly_hint' => 'Read-only (edit in Advanced configuration)',
     // Table controls (container + selection + bulk)
     'select_all' => 'Select all',

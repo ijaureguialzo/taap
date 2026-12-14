@@ -101,6 +101,11 @@ return [
     'memory_share' => 'Compartir recuerdos con el resto de agentes',
     'memory_share_hint' => 'Copia los recuerdos del agente en la sala de lectura compartida del usuario (los demás agentes pueden leerlos; nadie puede escribir ahí).',
     'memory_shared' => 'Memoria compartida en la sala (:count recuerdos).',
+    'grants_title' => 'Grants «siempre»',
+    'grants_empty' => 'Sin grants de «permitir siempre».',
+    'grants_revoke' => 'Revocar',
+    'grants_revoke_confirm' => '¿Revocar este grant? El comando volverá a pedir dialog en el siguiente uso.',
+    'grants_revoked' => 'Grant revocado.',
     'fs_readonly_hint' => 'Solo lectura (edita en la configuración avanzada)',
     // Controles de la tabla (contenedor + selección + masivos)
     'select_all' => 'Seleccionar todos',
