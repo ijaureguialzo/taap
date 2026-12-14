@@ -4,6 +4,7 @@ namespace Tests\Feature\Agents;
 
 use App\Models\Agent;
 use App\Models\AgentChannelMessage;
+use App\Models\AgentConnection;
 use App\Models\ChatMessage;
 use App\Models\User;
 use App\Services\ChannelService;
@@ -34,6 +35,11 @@ class ChannelSendApiTest extends TestCase
         $this->owner = User::factory()->create();
         $this->sender = Agent::factory()->create(['owner_id' => $this->owner->id, 'name' => 'Emisor', 'runtime' => 'pi', 'status' => 'idle']);
         $this->recipient = Agent::factory()->create(['owner_id' => $this->owner->id, 'name' => 'Receptor', 'runtime' => 'pi', 'status' => 'idle']);
+
+        // Par conectado por defecto (agent-graph, design D7): el canal exige
+        // conexión explícita. Los tests del comportamiento anti-conexión lo
+        // eliminan o usan pares sin conexión.
+        AgentConnection::create(['agent_id' => $this->sender->id, 'peer_agent_id' => $this->recipient->id]);
 
         app()->setLocale('es');
     }
@@ -182,5 +188,59 @@ class ChannelSendApiTest extends TestCase
             ->call('sendToAgent');
 
         $this->assertNull(AgentChannelMessage::where('recipient_agent_id', $this->sender->id)->first());
+    }
+
+    /* ───────────── canal sin conexión (agent-graph 2.3) ───────────── */
+
+    public function test_service_rejects_unconnected_pair_with_runtime_exception(): void
+    {
+        AgentConnection::query()->delete();
+
+        $this->expectException(\App\Services\AgentConnectionMissingException::class);
+        $this->expectExceptionMessage('Los agentes no tienen conexión explícita');
+
+        app(ChannelService::class)->send($this->sender, $this->recipient, 'hola');
+
+        $this->assertNull(AgentChannelMessage::where('sender_agent_id', $this->sender->id)->first());
+    }
+
+    public function test_api_returns_403_for_unconnected_pair(): void
+    {
+        $this->actingAs($this->owner);
+        AgentConnection::query()->delete();
+
+        $this->postMessage($this->recipient, [])
+            ->assertStatus(403)
+            ->assertJsonStructure(['error']);
+
+        $this->assertNull(AgentChannelMessage::where('sender_agent_id', $this->sender->id)->first());
+    }
+
+    public function test_chat_dropdown_lists_only_connected_pairs(): void
+    {
+        $this->actingAs($this->owner);
+        $unconnected = Agent::factory()->create(['owner_id' => $this->owner->id, 'name' => 'Ajeno al canal']);
+
+        $component = Livewire::test(\App\Livewire\Agents\Chat::class, ['agent' => $this->sender])
+            ->call('toggleChannelMode');
+
+        $component->assertSee('Receptor');
+        $component->assertDontSee('Ajeno al canal');
+    }
+
+    public function test_chat_channel_send_rejects_unconnected_pair_and_persists_nothing(): void
+    {
+        $this->actingAs($this->owner);
+        AgentConnection::query()->delete();
+
+        $component = Livewire::test(\App\Livewire\Agents\Chat::class, ['agent' => $this->sender])
+            ->call('toggleChannelMode')
+            ->set('channelRecipient', $this->recipient->id)
+            ->set('channelBody', 'mensaje rechazado')
+            ->call('sendToAgent');
+
+        $component->assertSee('no tienen conexión explícita');
+
+        $this->assertNull(AgentChannelMessage::where('sender_agent_id', $this->sender->id)->first());
     }
 }

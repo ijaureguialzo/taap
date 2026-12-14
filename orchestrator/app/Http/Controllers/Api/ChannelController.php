@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Agent;
+use App\Services\AgentConnectionMissingException;
 use App\Services\ChannelService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,9 @@ class ChannelController extends Controller
 
         try {
             app(ChannelService::class)->send($sender, $recipient, (string) $data['body']);
+        } catch (AgentConnectionMissingException $e) {
+            // Canal sin conexión explícita (agent-graph, design D7): 403.
+            return response()->json(['error' => $e->getMessage()], 403);
         } catch (\RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], 400);
         }

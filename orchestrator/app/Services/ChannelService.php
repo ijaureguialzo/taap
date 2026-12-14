@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\AgentChannelSend;
 use App\Models\Agent;
+use App\Models\AgentConnection;
 use RuntimeException;
 
 /**
@@ -29,6 +30,12 @@ class ChannelService
 
         if ($sender->id === $recipient->id) {
             throw new RuntimeException('No puedes enviarte a ti mismo.');
+        }
+
+        // Canal gated por conexión explícita (agent-graph, design D7): el
+        // par debe estar persistido en agent_connections (simétrico).
+        if (! AgentConnection::existsFor($sender->id, $recipient->id)) {
+            throw new AgentConnectionMissingException('Los agentes no tienen conexión explícita.');
         }
 
         $body = trim($body);

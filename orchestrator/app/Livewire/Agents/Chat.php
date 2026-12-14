@@ -496,10 +496,22 @@ class Chat extends Component
         session()->flash('success', __('chat.channel_sent', ['name' => $recipient->name]));
     }
 
-    /** Otros agentes del usuario dueño del agente actual (emisor excluido). */
+    /**
+     * Otros agentes del usuario dueño del agente actual (emisor excluido),
+     * filtrados a los pares con conexión explícita (agent-graph, design D7):
+     * el canal se entrena solo sobre pares conectados.
+     */
     protected function otherAgents()
     {
+        $peerIds = \App\Models\AgentConnection::forAgent($this->agent)
+            ->get()
+            ->map(fn (\App\Models\AgentConnection $connection) => $connection->agent_id === $this->agent->id
+                ? $connection->peer_agent_id
+                : $connection->agent_id)
+            ->all();
+
         return Agent::where('owner_id', $this->agent->owner_id)
+            ->whereIn('id', $peerIds)
             ->where('id', '!=', $this->agent->id)
             ->orderBy('name')
             ->get();
