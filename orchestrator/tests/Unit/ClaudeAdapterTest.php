@@ -224,6 +224,65 @@ class ClaudeAdapterTest extends TestCase
         $this->assertSame('r9', $events[0]->payload['run_id']);
     }
 
+    public function test_approval_request_carries_grant_key_and_display(): void
+    {
+        $agent = $this->agent();
+        $adapter = $this->makeAdapter($agent);
+        $adapter->attach($agent);
+
+        $at = now()->toIso8601String();
+        $this->out([
+            'protocol' => 1,
+            'type' => 'approval.request',
+            'payload' => [
+                'run_id' => 'r1',
+                'id' => 'ap-1',
+                'prompt' => 'Tool Bash wants to:\ncommand: git status',
+                'grant_key' => "Bash\n{\"command\":\"git status\"}",
+                'display' => 'git status',
+                'options' => [['value' => 'once', 'label' => 'Approve'], ['value' => 'always', 'label' => 'Allow always'], ['value' => 'deny', 'label' => 'Deny']],
+                'resolved' => false,
+            ],
+            'at' => $at,
+        ]);
+
+        $events = $this->pump($adapter, $agent, $this->sink);
+
+        $this->assertCount(1, $events);
+        $this->assertSame('approval.request', $events[0]->type);
+        $this->assertSame('ap-1', $events[0]->payload['id']);
+        $this->assertSame("Bash\n{\"command\":\"git status\"}", $events[0]->payload['grant_key']);
+        $this->assertSame('git status', $events[0]->payload['display']);
+        $this->assertArrayNotHasKey('command', $events[0]->payload);
+    }
+
+    public function test_approval_request_without_grant_key_is_allowed(): void
+    {
+        $agent = $this->agent();
+        $adapter = $this->makeAdapter($agent);
+        $adapter->attach($agent);
+
+        $at = now()->toIso8601String();
+        $this->out([
+            'protocol' => 1,
+            'type' => 'approval.request',
+            'payload' => [
+                'run_id' => 'r1',
+                'id' => 'ap-2',
+                'prompt' => 'Tool Edit wants to:\nfile_path: /x',
+                'options' => [],
+                'resolved' => false,
+            ],
+            'at' => $at,
+        ]);
+
+        $events = $this->pump($adapter, $agent, $this->sink);
+
+        $this->assertCount(1, $events);
+        $this->assertArrayNotHasKey('grant_key', $events[0]->payload);
+        $this->assertArrayNotHasKey('display', $events[0]->payload);
+    }
+
     public function test_resolve_approval_writes_protocol_command(): void
     {
         $agent = $this->agent();

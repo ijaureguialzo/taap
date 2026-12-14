@@ -12,7 +12,7 @@ namespace App\Agents;
  *  - message.final         payload: {run_id, content, thinking}
  *  - tool.start            payload: {run_id, tool, args}
  *  - tool.result           payload: {run_id, tool, ok, summary}
- *  - approval.request      payload: {run_id, id, prompt, options}
+ *  - approval.request      payload: {run_id, id, prompt, options, resolved, command?, grant_key?, display?}
  *  - approval.resolved     payload: {run_id, id, approved, note}
  *  - status.change         payload: {status, detail?}
  *  - run.start             payload: {run_id}
@@ -65,12 +65,21 @@ class AgentEvent
 
     /**
      * @param  array<string, mixed>  $options
+     * @param  string|null  $command
+     * @param  string|null  $grantKey  Invocación exacta normalizada (D2); solo la emite el runtime si la soporta
+     * @param  string|null  $display  Descripción legible guardada junto al grant
      */
-    public static function approvalRequest(?string $runId, string $id, string $prompt, array $options = [], ?string $command = null): self
+    public static function approvalRequest(?string $runId, string $id, string $prompt, array $options = [], ?string $command = null, ?string $grantKey = null, ?string $display = null): self
     {
         $payload = ['run_id' => $runId, 'id' => $id, 'prompt' => $prompt, 'options' => $options, 'resolved' => false];
         if ($command !== null && $command !== '') {
             $payload['command'] = $command;
+        }
+        if ($grantKey !== null && $grantKey !== '') {
+            $payload['grant_key'] = $grantKey;
+        }
+        if ($display !== null && $display !== '') {
+            $payload['display'] = $display;
         }
 
         return new self('approval.request', $payload);
