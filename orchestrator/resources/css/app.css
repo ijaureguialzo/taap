@@ -858,3 +858,400 @@ html.js time.tl-time:not(.is-ready) {
 [x-cloak] {
     display: none !important;
 }
+
+/* ======================================================================
+ * Grafo de agentes (agent-graph) — lienzo Vue Flow + panel lateral.
+ * ====================================================================== */
+.agent-graph {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    height: 80vh;
+    min-height: 480px;
+}
+
+.agent-graph__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.agent-graph__search {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: 1 1 220px;
+    min-width: 180px;
+    max-width: 340px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.5rem;
+    padding: 0.2rem 0.6rem;
+    background: var(--bs-body-bg);
+}
+
+.agent-graph__search-input {
+    border: 0;
+    outline: 0;
+    background: transparent;
+    width: 100%;
+    color: inherit;
+    font-size: 0.875rem;
+    padding: 0.15rem 0;
+}
+
+.agent-graph__filter {
+    font-size: 0.8rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.5rem;
+    background: var(--bs-body-bg);
+    color: inherit;
+    padding: 0.3rem 0.5rem;
+}
+
+.agent-graph__actions {
+    display: flex;
+    gap: 0.25rem;
+    margin-left: auto;
+}
+
+.agent-graph__actions .btn {
+    font-size: 0.8rem;
+    line-height: 1;
+    padding: 0.35rem 0.55rem;
+}
+
+.agent-graph__alert {
+    margin: 0;
+    padding: 0.4rem 2.4rem 0.4rem 0.75rem;
+    font-size: 0.85rem;
+}
+
+.agent-graph__body {
+    display: grid;
+    grid-template-columns: 1fr minmax(260px, 320px);
+    gap: 0.75rem;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.agent-graph__canvas {
+    position: relative;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: var(--bs-body-bg);
+}
+
+.agent-graph__canvas .vue-flow {
+    height: 100%;
+    min-height: 420px;
+    background: var(--bs-body-bg);
+}
+
+.agent-graph__background {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--bs-emphasis-color) 18%, transparent) 1px, transparent 1px);
+    background-size: 24px 24px;
+    pointer-events: none;
+}
+
+/* Nodos */
+.graph-node {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    width: 210px;
+    padding: 0.55rem 0.6rem;
+    border-radius: 0.65rem;
+    border: 1.5px solid var(--bs-border-color);
+    background: var(--bs-body-bg);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    font-size: 0.8rem;
+    line-height: 1.25;
+    transition: box-shadow 0.12s ease, border-color 0.12s ease;
+    position: relative;
+    user-select: none;
+}
+
+.graph-node--selected {
+    border-color: var(--bs-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bs-primary) 22%, transparent), 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+.graph-node__accent {
+    display: grid;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--bs-primary) 15%, transparent);
+    color: var(--bs-primary);
+    font-size: 1.15rem;
+    flex-shrink: 0;
+}
+
+.graph-node--agent .graph-node__accent { background: color-mix(in srgb, #2f80ed 16%, transparent); color: #2f80ed; }
+.graph-node--kb .graph-node__accent { background: color-mix(in srgb, #27ae60 16%, transparent); color: #27ae60; }
+.graph-node--mcp .graph-node__accent { background: color-mix(in srgb, #8e44ad 16%, transparent); color: #8e44ad; }
+.graph-node--fs .graph-node__accent { background: color-mix(in srgb, #f2994a 16%, transparent); color: #f2994a; }
+
+.graph-node__body { min-width: 0; flex: 1 1 auto; }
+
+.graph-node__title {
+    font-weight: 600;
+    font-size: 0.82rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.graph-node__meta {
+    font-size: 0.7rem;
+    color: var(--bs-secondary-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.graph-node__meta code {
+    font-size: 0.66rem;
+    background: none;
+    padding: 0;
+}
+
+.graph-node__badge {
+    margin-left: 0.35rem;
+    font-size: 0.65rem;
+    padding: 0.1rem 0.35rem;
+}
+
+.graph-node__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.2rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 0.35rem;
+    font-size: 0.68rem;
+    line-height: 1.35;
+    background: color-mix(in srgb, var(--bs-secondary) 15%, transparent);
+    color: inherit;
+}
+
+.graph-node__status--starting { background: rgba(246, 190, 92, 0.25); color: #8a5a00; }
+.graph-node__status--working { background: rgba(76, 175, 124, 0.25); color: #1a6e3f; }
+.graph-node__status--waiting-approval { background: rgba(94, 148, 243, 0.25); color: #1e3d8f; }
+.graph-node__status--error { background: rgba(240, 106, 106, 0.25); color: #8f1f24; }
+.graph-node__status--stopped { background: rgba(120, 120, 120, 0.25); color: #555; }
+.graph-node__status--offline { background: rgba(150, 150, 150, 0.3); color: #555; }
+.graph-node__status--idle { background: rgba(150, 150, 150, 0.2); color: #666; }
+.graph-node__status .bi { font-size: 0.75rem; }
+
+/* Aristas */
+.agent-edge__path {
+    transition: stroke 0.15s ease, opacity 0.15s ease, stroke-width 0.15s ease;
+}
+
+.vue-flow__edge:hover .agent-edge__path {
+    stroke-width: 3;
+}
+
+/* Panel lateral */
+.agent-graph__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    background: var(--bs-body-bg);
+    overflow: hidden;
+    min-height: 0;
+}
+
+.agent-graph__panel-header {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--bs-border-color);
+    font-weight: 600;
+    font-size: 0.9rem;
+    background: color-mix(in srgb, var(--bs-tertiary-bg) 55%, transparent);
+    flex-shrink: 0;
+}
+
+.agent-graph__panel-section {
+    padding: 0.55rem 0.75rem;
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+}
+
+.agent-graph__panel-title {
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.agent-graph__panel-meta {
+    display: flex;
+    gap: 0.35rem;
+    margin: 0.3rem 0;
+    flex-wrap: wrap;
+}
+
+.agent-graph__panel-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.12rem 0.5rem;
+    border-radius: 0.35rem;
+    font-size: 0.78rem;
+    margin: 0.2rem 0;
+    background: color-mix(in srgb, var(--bs-secondary) 14%, transparent);
+}
+
+.agent-graph__panel-desc {
+    font-size: 0.8rem;
+    color: var(--bs-secondary-color);
+    margin: 0.3rem 0 0;
+}
+
+.agent-graph__panel-subheader {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--bs-secondary-color);
+    margin: 0.75rem 0 0.4rem;
+    font-weight: 700;
+}
+
+.agent-graph__panel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.agent-graph__panel-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.35rem;
+    border-radius: 0.4rem;
+    background: color-mix(in srgb, var(--bs-tertiary-bg) 45%, transparent);
+    font-size: 0.8rem;
+}
+
+.agent-graph__panel-row--fs { align-items: center; flex-wrap: wrap; }
+
+.agent-graph__panel-row-icon {
+    color: var(--bs-secondary-color);
+    flex-shrink: 0;
+}
+
+.agent-graph__panel-row-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.agent-graph__panel-row-label code { font-size: 0.7rem; }
+
+.agent-graph__panel-mode {
+    font-size: 0.72rem;
+    width: 8.5rem;
+    padding: 0.2rem 0.35rem;
+}
+
+.agent-graph__panel-actions {
+    display: flex;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+/* Picker FS */
+.agent-graph__fs-picker {
+    margin-top: 0.75rem;
+    border: 1px dashed var(--bs-border-color);
+    border-radius: 0.5rem;
+    padding: 0.45rem;
+    background: var(--bs-body-bg);
+}
+
+.agent-graph__fs-picker-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.3rem;
+}
+
+.agent-graph__fs-current {
+    font-size: 0.72rem;
+    word-break: break-all;
+}
+
+.agent-graph__fs-entries {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 0.3rem;
+    max-height: 7.5rem;
+    overflow-y: auto;
+}
+
+.agent-graph__fs-entry {
+    padding: 0.05rem 0.25rem;
+    font-size: 0.8rem;
+    color: inherit;
+}
+
+.agent-graph__fs-entry:hover { text-decoration: underline; }
+
+.agent-graph__fs-add {
+    display: flex;
+    gap: 0.3rem;
+    flex-wrap: wrap;
+}
+
+.agent-graph__fs-add input { flex: 1 1 40%; min-width: 80px; }
+.agent-graph__fs-add select { flex: 0 0 7rem; font-size: 0.75rem; }
+.agent-graph__fs-add .btn { flex: 1 1 100%; }
+
+.agent-graph__panel-empty {
+    text-align: center;
+    color: var(--bs-secondary-color);
+    padding: 2rem 0.75rem;
+}
+
+.agent-graph__panel-empty i {
+    font-size: 2rem;
+    display: block;
+    margin-bottom: 0.5rem;
+}
+
+.agent-graph__panel-empty p {
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.agent-graph__panel-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.75rem;
+    border-top: 1px solid var(--bs-border-color);
+    background: color-mix(in srgb, var(--bs-tertiary-bg) 35%, transparent);
+    flex-shrink: 0;
+}
+
+@media (max-width: 991px) {
+    .agent-graph { height: auto; min-height: 0; }
+    .agent-graph__body { grid-template-columns: 1fr; }
+    .agent-graph__canvas { min-height: 60vh; }
+    .agent-graph__panel { max-height: 380px; }
+    .agent-graph__panel-section { overflow-y: auto; }
+}

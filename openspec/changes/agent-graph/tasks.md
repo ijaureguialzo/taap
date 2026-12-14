@@ -8,17 +8,17 @@
 ## 2. Server-side logic
 
 - [x] 2.1 Implement the graph data payload builder (agents visible to the user, accessible KBs, MCP catalog, FS mounts with modes, edges derived from the pivot tables and `agent_connections`); verify with a Pest test returning the expected nodes/edges for a fixture user.
-- [ ] 2.2 Implement the Livewire `Graph\Index` component with methods to create/remove a connection (communication, KB, MCP, FS) preserving the existing restart/audit behavior of the settings page; verify with Pest tests (create/remove/sync semantics, audit events, permission checks).
+- [x] 2.2 Implement the Livewire `Graph\Index` component with methods to create/remove a connection (communication, KB, MCP, FS) preserving the existing restart/audit behavior of the settings page; verify with Pest tests (create/remove/sync semantics, audit events, permission checks).
 - [ ] 2.3 Enforce the connection in `ChannelService::send()` (RuntimeException when no pair exists), filter the chat recipient dropdown to connected pairs, return 403 from the API channel endpoint, and verify with Pest tests.
 
 ## 3. Frontend build (Vue 3 + Vue Flow)
 
-- [ ] 3.1 Add `vue`, `@vue-flow/core` and `@vitejs/plugin-vue` to `orchestrator/package.json`, register the plugin in `vite.config.js`, and verify `npm run build` succeeds.
+- [x] 3.1 Add `vue`, `@vue-flow/core` and `@vitejs/plugin-vue` to `orchestrator/package.json`, register the plugin in `vite.config.js`, and verify `npm run build` succeeds.
 - [ ] 3.2 Create the `AgentGraph` Vue SFC (node renderers: agent with live status badge, knowledge-base, MCP server, FS folder; typed edges with per-mode FS styles); verify the SFC compiles in the build and renders in a temporary mount.
 
 ## 4. Livewire page + integration
 
-- [ ] 4.1 Add the `graph` route, nav entry «Grafo» in the layout, and i18n strings (es/en/eu); verify the nav shows the tab and the route responds 200 (authenticated), 302 (guest).
+- [x] 4.1 Add the `graph` route, nav entry «Grafo» in the layout, and i18n strings (es/en/eu); verify the nav shows the tab and the route responds 200 (authenticated), 302 (guest).
 - [ ] 4.2 Wire the Vue mount inside the blade (`data-agent-graph` div, initial payload injection, init/destroy on `livewire:navigated`); verify the graph mounts on hard load and after SPA navigation without double-mounting (including Back/Forward).
 - [ ] 4.3 Build the side panel (detail, connect/disconnect actions for each node, folder picker for FS, reset-layout control); verify the panel renders for each node type and the actions dispatch to the correct Livewire methods.
 

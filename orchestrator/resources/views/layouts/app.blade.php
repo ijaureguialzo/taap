@@ -32,7 +32,7 @@
         })();
     </script>
 
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/graph/graph.js'])
 </head>
 @php
     $reverbCfg = json_encode([
@@ -65,6 +65,7 @@
                     <li class="nav-item"><a class="nav-link" href="{{ route('mcp.index') }}"><x-icon name="plug" class="me-1" />{{ __('nav.mcp') }}</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ route('files.index') }}"><x-icon name="folder2" class="me-1" />{{ __('nav.files') }}</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ route('knowledge-bases.index') }}"><x-icon name="book" class="me-1" />{{ __('nav.knowledge') }}</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ route('graph.index') }}"><x-icon name="diagram-2" class="me-1" />{{ __('graph.nav') }}</a></li>
                     @if (auth()->user()->isAdmin())
                         <li class="nav-item"><a class="nav-link" href="{{ route('users.index') }}"><x-icon name="people" class="me-1" />{{ __('nav.users') }}</a></li>
                         <li class="nav-item"><a class="nav-link" href="{{ route('audit.index') }}"><x-icon name="clock-history" class="me-1" />{{ __('nav.audit') }}</a></li>

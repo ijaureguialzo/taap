@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Livewire\Agents;
+use App\Livewire\Graph;
 use App\Livewire\Audit;
 use App\Livewire\Files;
 use App\Livewire\Health;
@@ -48,6 +49,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('mcp', Mcp\Index::class)->name('mcp.index');
 
     Route::get('files', Files\Index::class)->name('files.index');
+
+    // Grafo de agentes y recursos (agent-graph)
+    Route::get('graph', Graph\Index::class)->name('graph.index');
 
     Route::get('kb', KnowledgeBases\Index::class)->name('knowledge-bases.index');
     Route::get('kb/{kb}', KnowledgeBases\Show::class)->name('knowledge-bases.show');
