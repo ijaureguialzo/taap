@@ -14,7 +14,7 @@
 
 ## 3. Orquestador (persistencia, UI, API)
 
-- [ ] 3.1 `ChatService::resolveApproval`: con opción `always`, lee el `approval.request` pendiente (por id), persiste el grant vía `ApprovalGrantService` (+ regenera fichero), audita `agent.approval.granted` — test unitario: approve-always persiste; approve-once no persiste
+- [x] 3.1 `ChatService::resolveApproval`: con opción `always`, lee el `approval.request` pendiente (por id), persiste el grant vía `ApprovalGrantService` (+ regenera fichero), audita `agent.approval.granted` — test unitario: approve-always persiste; approve-once no persiste
 - [ ] 3.2 API v1: `GET /api/v1/agents/{id}/approval-grants` (lista) y `DELETE .../approval-grants/{grantId}` (revocar con auditoría `agent.approval.revoked`) — test API: propietario/admin listan y revocan; 403/404 para no autorizados; fichero regenerado tras revocación
 - [ ] 3.3 Web: tarjeta «Grants «siempre»» en la ficha del agente (columna lateral de detalle) con lista (`display` + fecha) y botón de revocar (confirmado) — test Livewire: listado visible, revocación persiste y refresca, tarjeta vacía si no hay grants
 

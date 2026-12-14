@@ -7,8 +7,10 @@ use App\Enums\AgentStatus;
 use App\Jobs\BridgeResolveApproval;
 use App\Jobs\BridgeSendMessage;
 use App\Models\Agent;
+use App\Models\AgentEventRow;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Services\ApprovalGrantService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 
@@ -78,6 +80,13 @@ class ChatService
             ? $note
             : ($approved ? 'once' : 'deny');
 
+        // «Siempre»: persistir el grant (comando exacto del approval pendiente)
+        // antes de marcar la solicitud como resuelta. Si el runtime no emite
+        // grant_key (p. ej. Pi/Codex/OpenCode), no hay nada que persistir.
+        if ($option === 'always' && $approved) {
+            $this->persistApprovalGrant($agent, $user, $approvalId);
+        }
+
         ChatMessage::create([
             'agent_id' => $agent->id,
             'author' => 'user',
@@ -99,6 +108,34 @@ class ChatService
             // Pi no tiene superficie de aprobaciones: no se dispatcha.
             BridgeResolveApproval::dispatch($agent->id, $approvalId, $approved, $option)->onQueue('taap-bridge');
         }
+    }
+
+    /**
+     * Lee el approval.request pendiente por id y persiste el grant exacto
+     * (con regeneración del fichero y auditoría) vía ApprovalGrantService.
+     * No persiste nada si la fila falta o no trae grant_key.
+     */
+    protected function persistApprovalGrant(Agent $agent, User $user, string $approvalId): void
+    {
+        $row = AgentEventRow::where('agent_id', $agent->id)
+            ->where('type', 'approval.request')
+            ->where('payload->id', $approvalId)
+            ->whereNot('payload->resolved', true)
+            ->latest('occurred_at')
+            ->first();
+
+        $payload = $row?->payload ?? [];
+        $grantKey = $payload['grant_key'] ?? null;
+        if (! is_string($grantKey) || $grantKey === '') {
+            return;
+        }
+
+        $display = $payload['display'] ?? null;
+        if (! is_string($display) || $display === '') {
+            $display = is_string($payload['prompt'] ?? null) && $payload['prompt'] !== '' ? $payload['prompt'] : $grantKey;
+        }
+
+        app(ApprovalGrantService::class)->persist($agent, $grantKey, $display, $user);
     }
 
     /**
