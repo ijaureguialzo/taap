@@ -47,11 +47,21 @@ class TaapSeeder extends Seeder
             ]
         );
 
+        $embeddings = ModelProvider::firstOrCreate(
+            ['name' => 'embeddings'],
+            [
+                'type' => 'openai',
+                'base_url' => 'http://host.docker.internal:11434/v1',
+                'created_by' => $admin->id,
+            ]
+        );
+
         // Modelos configurados (name/ctx/max del estado actual)
         $models = [];
         foreach ([
-            ['provider' => $ollama, 'model_id' => 'qwen3.5:0.8b-mlx', 'name' => 'qwen3.5:0.8b-mlx'],
-            ['provider' => $splash, 'model_id' => 'mlx-community/Inkling-2-Mini-4bit', 'name' => 'mlx-community/Inkling-2-Mini-4bit'],
+            ['provider' => $ollama, 'model_id' => 'qwen3.5:0.8b-mlx', 'name' => 'Qwen-3.5-8b-mlx'],
+            ['provider' => $splash, 'model_id' => 'mlx-community/Inkling-2-Mini-4bit', 'name' => 'Inkling-2-Mini-4bit'],
+            ['provider' => $embeddings, 'model_id' => 'qwen3-embedding:latest', 'name' => 'Qwen-3-embedding'],
         ] as $data) {
             $models[$data['model_id']] = Model::firstOrCreate(
                 ['provider_id' => $data['provider']->id, 'model_id' => $data['model_id']],
