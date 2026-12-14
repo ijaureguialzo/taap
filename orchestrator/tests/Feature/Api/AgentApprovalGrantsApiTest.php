@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\Agent;
 use App\Models\AgentApprovalGrant;
 use App\Models\User;
+use App\Services\ApprovalGrantService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -101,7 +102,7 @@ class AgentApprovalGrantsApiTest extends TestCase
         $actor = $owner;
 
         // Regenerar el fichero como haría el servicio (persistencia previa)
-        app(\App\Services\ApprovalGrantService::class)->regenerate($agent);
+        app(ApprovalGrantService::class)->regenerate($agent);
         $this->assertNotNull($this->filePayload($agent));
 
         $this->actingAs($actor, 'sanctum');

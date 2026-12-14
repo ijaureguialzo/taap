@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\Agent;
 use App\Models\AgentApprovalGrant;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -45,7 +46,7 @@ class AgentApprovalGrantTest extends TestCase
             'display' => 'git status',
         ]);
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
 
         AgentApprovalGrant::create([
             'agent_id' => $agent->id,

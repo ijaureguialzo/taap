@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Agent;
 use App\Models\AgentApprovalGrant;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -95,7 +96,7 @@ class ApprovalGrantService
     /**
      * Lista los grants del agente (orden estable por created_at).
      *
-     * @return \Illuminate\Database\Eloquent\Collection<int, AgentApprovalGrant>
+     * @return Collection<int, AgentApprovalGrant>
      */
     public function grantsFor(Agent $agent)
     {

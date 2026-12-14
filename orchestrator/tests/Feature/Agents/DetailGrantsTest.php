@@ -9,6 +9,7 @@ use App\Livewire\Agents\Detail;
 use App\Models\Agent;
 use App\Models\AgentApprovalGrant;
 use App\Models\User;
+use App\Services\ApprovalGrantService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -95,7 +96,7 @@ class DetailGrantsTest extends TestCase
         $grant = $this->grantFor($agent);
 
         // El fichero inicial (como lo dejaría el servicio)
-        app(\App\Services\ApprovalGrantService::class)->regenerate($agent);
+        app(ApprovalGrantService::class)->regenerate($agent);
         $this->assertFileExists($this->filePath($agent));
 
         $this->assertDatabaseHas('agent_approval_grants', ['id' => $grant->id]);

@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\AgentLogs;
 use App\Services\ApprovalGrantService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -42,7 +43,7 @@ class Detail extends Component
 
     public string $logsStatus = 'ok';
 
-    /** @var \Illuminate\Database\Eloquent\Collection<int, AgentApprovalGrant> */
+    /** @var Collection<int, AgentApprovalGrant> */
     public $grants;
 
     public function toggleLogs(): void
