@@ -18,6 +18,8 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { displayFor, grantKeyFor } from './normalize.mjs';
+
 export class ApprovalGate {
   /**
    * @param {{emit: (type: string, payload: Record<string, unknown>) => void,
@@ -49,6 +51,8 @@ export class ApprovalGate {
       run_id: ctx.runId,
       id: approvalId,
       prompt: describeToolUse(toolName, input),
+      grant_key: grantKeyFor(toolName, input),
+      display: displayFor(toolName, input),
       options: [
         { value: 'once', label: 'Approve' },
         { value: 'always', label: 'Allow always' },
