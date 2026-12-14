@@ -114,8 +114,7 @@ export function createSidecar(deps = {}) {
         { query, emit, approvals, cfg, session, saveSession: (s) => saveSession(stateFile, s) },
         cmd.message,
       );
-      // «Permitir siempre» acumulado en el turno: persistir para que
-      // sobreviva a reinicios y se aplique al siguiente query.
+      // Persistir el session_id de la sesion para el siguiente turno.
       if (session.session_id !== res.sessionId) {
         session.session_id = res.sessionId;
       }
@@ -136,16 +135,10 @@ export function createSidecar(deps = {}) {
     if (!approvals) {
       reloadConfig();
     }
-    const r = approvals?.respond(cmd.approval_id, cmd.approved, cmd.option, cmd.note);
-    if (r && r.option === 'always' && !session.always_allowed.includes(r.tool)) {
-      session.always_allowed.push(r.tool);
-      try {
-        saveSession(stateFile, session);
-      } catch (e) {
-        emitEvent('error', { message: `sidecar: no se pudo persistir «permitir siempre»: ${e.message}` });
-      }
-    }
-    // `approval.resolved` lo emite la gate (el pipeline lo consume).
+    approvals?.respond(cmd.approval_id, cmd.approved, cmd.option, cmd.note);
+    // `approval.resolved` lo emite la gate (el pipeline lo consume). Los
+    // grants «permitir siempre» los persiste el orquestador (ChatService);
+    // el sidecar no guarda ningún set de herramientas.
   }
 
   function handleGetState(cmd) {

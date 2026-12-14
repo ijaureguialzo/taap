@@ -228,38 +228,36 @@ test('aprobacion: timeout -> denegado con nota y el agente continua', async (t) 
   assert.equal(ofType(side, 'run.end')[0].payload.ok, true, 'el agente no queda zombie');
 });
 
-test('«permitir siempre»: persiste el tool y no vuelve a preguntar', async (t) => {
+test('legacy always_allowed: se ignora y se elimina; session_id persiste', async (t) => {
   const s = scratch('taap-sidecar-cfg-');
-  let turn = 0;
+  // Fichero con el formato legacy (tool-level): no debe auto-aprobar ni persistir
+  fs.writeFileSync(s.state, JSON.stringify({ session_id: 'S-LEGACY', always_allowed: ['Bash'] }));
+  const seenResume = [];
   const query = function (q) {
-    turn += 1;
+    seenResume.push(q.options.resume ?? null);
     return {
       async *[Symbol.asyncIterator]() {
-        yield assistantMsg([{ type: 'tool_use', id: `t${turn}`, name: 'Bash', input: { command: `c${turn}` } }]);
-        const decision = await q.options.canUseTool('Bash', { command: `c${turn}` }, { signal: new AbortController().signal });
-        yield userMsg([{ tool_use_id: `t${turn}`, type: 'tool_result', content: 'ok', is_error: decision.behavior === 'deny' }]);
-        yield resultMsg(`fin ${turn}`, { sessionId: `S-${turn}` });
+        yield assistantMsg([{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } }]);
+        const decision = await q.options.canUseTool('Bash', { command: 'ls' }, { signal: new AbortController().signal });
+        yield userMsg([{ tool_use_id: 't1', type: 'tool_result', content: 'ok', is_error: false }]);
+        yield resultMsg('fin', { sessionId: 'S-NEW' });
       },
     };
   };
 
   const side = bootSidecar({ query, configPath: s.cfg, stateFile: s.state });
+  side.sendLine(cmd({ id: 'l1', type: 'prompt', message: 'hola' }));
 
-  // Turno 1: «permitir siempre» Bash
-  side.sendLine(cmd({ id: 'a1', type: 'prompt', message: 'una' }));
-  const req1 = await waitFor(side, (e) => e.type === 'approval.request');
-  side.sendLine(cmd({ id: 'a2', type: 'approval_response', approval_id: req1.payload.id, approved: true, option: 'always' }));
+  assert.equal(seenResume[0], 'S-LEGACY', 'resume de la sesion legacy sobrevive');
+  const req = await waitFor(side, (e) => e.type === 'approval.request');
+  assert.ok(req, 'legacy always_allowed ignorado: pide dialog');
+
+  side.sendLine(cmd({ id: 'l2', type: 'approval_response', approval_id: req.payload.id, approved: false, option: 'deny' }));
   await waitFor(side, (e) => e.type === 'run.end');
 
-  // persistido en el volumen (sobrevive a reinicios)
-  assert.deepEqual(JSON.parse(fs.readFileSync(s.state, 'utf8')).always_allowed, ['Bash']);
-
-  // Turno 2: no debe pedir aprobacion de nuevo
-  side.sendLine(cmd({ id: 'a3', type: 'prompt', message: 'dos' }));
-  await waitFor(side, () => ofType(side, 'run.end').length >= 2);
-  const asked2 = ofType(side, 'approval.request').filter((e) => e.payload.prompt.includes('c2'));
-  assert.equal(asked2.length, 0, 'el tool «permitir siempre» no vuelve a preguntar');
-  assert.equal(ofType(side, 'run.end').length, 2);
+  const state = JSON.parse(fs.readFileSync(s.state, 'utf8'));
+  assert.equal(state.session_id, 'S-NEW', 'session_id persiste');
+  assert.equal(state.always_allowed, undefined, 'legacy always_allowed eliminado');
 });
 
 test('reanudacion: un sidecar nuevo reanuda la sesion persistida (kill+restart)', async (t) => {

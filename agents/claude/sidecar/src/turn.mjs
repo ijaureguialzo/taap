@@ -9,7 +9,6 @@
 import { randomUUID } from 'node:crypto';
 import { encodeEvent } from './protocol.mjs';
 import { mapSdkMessage } from './mapping.mjs';
-import { effectivePermissions } from './session.mjs';
 
 /**
  * @typedef {object} TurnDeps
@@ -18,7 +17,7 @@ import { effectivePermissions } from './session.mjs';
  * @property {(line: string) => void} emit volcar una linea JSONL a stdout
  * @property {import('./approvals.mjs').ApprovalGate} approvals
  * @property {Record<string, unknown>} cfg config /config/claude.json
- * @property {{session_id: string|null, always_allowed: string[]}} session
+ * @property {{session_id: string|null}} session
  * @property {(session: object) => void} saveSession persistir el estado
  * @property {() => Date} [now]
  */
@@ -53,18 +52,13 @@ export async function runTurn(deps, message) {
   push('run.start', { run_id: runId });
   push('status.change', { status: 'working' });
 
-  // `canUseTool` con el set «permitir siempre»: lo que ya se permitió
-  // siempre se auto-aproba en el turno en curso (la regla ask gestionada
-  // de lo contrario forzaría el prompt de nuevo dentro del mismo proceso).
-  const always = new Set(session.always_allowed);
+  // `canUseTool`: los grants exactos (fichero /data/approvals.json) se
+  // consultan dentro de la gate; sin match, el flujo de aprobación existente.
   const canUseTool = async (toolName, input, options) => {
-    if (always.has(toolName) || (toolName.startsWith('mcp__') && always.has('mcp__*'))) {
-      return { behavior: 'allow', updatedInput: input, decisionClassification: 'user_permanent' };
-    }
     return approvals.canUseTool(toolName, input, options, { runId });
   };
 
-  const perms = effectivePermissions(cfg.permissions, session.always_allowed);
+  const perms = cfg.permissions;
   const options = {
     model: cfg.model,
     cwd: cfg.workdir,

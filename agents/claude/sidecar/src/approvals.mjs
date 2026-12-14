@@ -10,11 +10,10 @@
 // como denegado con nota: evita un agente zombie con Promise eterna y el
 // agente continúa (el modelo ve el `tool_result` de error).
 //
-// «Permitir siempre»: el sidecar acumula la herramienta en su estado de
-// sesion (session.mjs) y la aplica a los permisos del SIGUIENTE query
-// (settings gestionadas: una regla `ask` no se deja desbancar por updates
-// de sesion dentro del propio proceso). En el turno en curso, `canUseTool`
-// auto-aprobá lo que ya está en el set.
+// «Permitir siempre»: el grant se persiste en el orquestador (BD + fichero
+// /data/approvals.json); el sidecar lo re-lee en CADA `canUseTool` y
+// auto-aprueba la invocación exacta sin dialog. Nada se acumula en este
+// proceso: no hay set de herramientas tool-level.
 
 import { randomUUID } from 'node:crypto';
 
@@ -116,8 +115,8 @@ export class ApprovalGate {
     // timeout y cancelacion).
     this._settle(approvalId, effApproved, note, false, effOption);
 
-    // `always`: el caller actualiza el set persistente (session.mjs) y lo
-    // aplica a los permisos del siguiente turno.
+    // `always`: el grant lo persiste el orquestador (ChatService); el
+    // sidecar solo resuelve la aprobación.
     return { tool: entry.tool, option: effOption };
   }
 
