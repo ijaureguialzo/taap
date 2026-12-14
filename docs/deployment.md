@@ -356,6 +356,25 @@ Notas de operación:
   `cron_mode: deny`) en su `config.yaml` — el valor efectivo del default
   del gateway, declarado para que una actualización de imagen no lo cambie
   en silencio.
+- **«Permitir siempre» = comando exacto** (exact-command-approval-grants):
+  al elegir «permitir siempre» para un comando, el orquestador persiste
+  el grant como la invocación exacta normalizada (herramienta + input; los
+  espacios internos se colapsan, así que «git  status» y «git status» son
+  el mismo grant). El grant se guarda por agente en la BD
+  (`agent_approval_grants`) y se refleja en `/data/approvals.json` del
+  volumen del agente (regenerado en cada grant/revocación, lectura
+  fail-closed en cada `canUseTool`): sin el fichero o con un formato
+  inválido no hay auto-aprobación. La lista y la revocación viven en la
+  ficha del agente (columna lateral) y en la API v1
+  (`GET`/`DELETE /api/v1/agents/{id}/approval-grants`, selector/comparador
+  por agente). Cada grant lleva auditoría `agent.approval.granted` /
+  `agent.approval.revoked`.
+- **Cambio de semántica tool-level → comando exacto**: los grants
+  tool-level de siempre (el set `always_allowed` del sidecar y del fichero
+  de estado) se han eliminado. Tras esta migración los grants antiguos no
+  existen: el usuario re-otorga el comando exacto que necesite una sola
+  vez y la revocación funciona igual que antes. No hay migración de
+  datos de grants (se descartan deliberadamente).
 - **Parar/borrar** un agente desde la web detiene y elimina su contenedor;
   los datos (sesiones Pi, workspace) persisten en `/var/lib/taap/agents`.
   Para operar a todos a la vez con una sola acción, ver

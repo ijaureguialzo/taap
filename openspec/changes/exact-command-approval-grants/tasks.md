@@ -20,7 +20,7 @@
 
 ## 4. Documentación y verificación
 
-- [ ] 4.1 Actualizar `docs/` (ficha del agente / grants) — el cambio se documenta en la doc de despliegue — test: la doc renderiza/indica la semántica «comando exacto» y el cambio de tool-level a exact-match
+- [x] 4.1 Actualizar `docs/` (ficha del agente / grants) — el cambio se documenta en la doc de despliegue — test: la doc renderiza/indica la semántica «comando exacto» y el cambio de tool-level a exact-match
 - [ ] 4.2 Suite completa: `php artisan test` + `node --test` del sidecar — todos los tests del repo pasan
 
 ## Workflow follow-up
