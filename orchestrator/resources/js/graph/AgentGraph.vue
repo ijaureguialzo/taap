@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { VueFlow, useVueFlow, MarkerType } from '@vue-flow/core';
+import { VueFlow, MarkerType, applyNodeChanges, applyEdgeChanges } from '@vue-flow/core';
 import AgentNode from './nodes/AgentNode.vue';
 import KnowledgeBaseNode from './nodes/KnowledgeBaseNode.vue';
 import McpServerNode from './nodes/McpServerNode.vue';
@@ -19,7 +19,11 @@ const props = defineProps({
 
 const t = (key) => props.i18n?.[key] ?? '';
 
-const { fitView, zoomIn, zoomOut } = useVueFlow();
+const flowRef = ref(null);
+
+function fitView() { flowRef.value?.fitView(); }
+function zoomIn() { flowRef.value?.zoomIn(); }
+function zoomOut() { flowRef.value?.zoomOut(); }
 
 /* ───────────────────────── estado ───────────────────────── */
 
@@ -91,6 +95,7 @@ function buildNodes(p) {
             id: n.id,
             type: n.type,
             position: { x: pos.x, y: pos.y },
+            computedPosition: { z: 0, x: pos.x, y: pos.y },
             data,
             label: n.label,
             connectable: true,
@@ -127,11 +132,22 @@ function buildEdges(p) {
 
 function rebuild(p) {
     layout.value = p.layout ?? {};
+    const prevSelectedNode = selectedNodeId.value;
+    const prevSelectedEdge = selectedEdgeId.value;
     fullNodes.value = buildNodes(p);
     fullEdges.value = buildEdges(p);
     applyFilter();
-    selectedNodeId.value = null;
-    selectedEdgeId.value = null;
+    // Conservar la selección si el nodo/arista sigue existiendo tras la mutación.
+    if (!fullNodes.value.some((n) => n.id === prevSelectedNode)) {
+        selectedNodeId.value = null;
+    } else {
+        selectedNodeId.value = prevSelectedNode;
+    }
+    if (!fullEdges.value.some((e) => e.id === prevSelectedEdge)) {
+        selectedEdgeId.value = null;
+    } else {
+        selectedEdgeId.value = prevSelectedEdge;
+    }
     syncSubscriptions();
 }
 
@@ -150,12 +166,42 @@ function matchesNode(n) {
 }
 
 function applyFilter() {
-    // `hidden` no se pierde en el almacén: solo refleja el filtro activo.
-    fullNodes.value = fullNodes.value.map((n) => ({ ...n, hidden: !matchesNode(n) }));
+    // Filtro/búsqueda: los nodos no coincidentes se atenúan (siguen en el
+    // lienzo; solo se pierde la interacción) y las aristas se ocultan solo
+    // si NINGÚN extremo coincide — así «Bases de conocimiento» muestra las
+    // KB y sus aristas (spec agent-graph).
+    fullNodes.value = fullNodes.value.map((n) => {
+        const match = matchesNode(n);
+        return {
+            ...n,
+            style: {
+                ...(n.style ?? {}),
+                opacity: match ? 1 : 0.14,
+                filter: match ? 'none' : 'grayscale(0.9)',
+                pointerEvents: match ? 'auto' : 'none',
+                transition: 'opacity 0.18s ease, filter 0.18s ease',
+            },
+            selected: n.selected ? match : false,
+        };
+    });
+    const visibleIds = new Set(fullNodes.value.filter((n) => (n.style?.opacity ?? 1) === 1).map((n) => n.id));
+    fullEdges.value = fullEdges.value.map((e) => {
+        const both = visibleIds.has(e.source) && visibleIds.has(e.target);
+        return {
+            ...e,
+            hidden: !visibleIds.has(e.source) && !visibleIds.has(e.target),
+            style: {
+                ...(e.style ?? {}),
+                opacity: both ? 1 : 0.35,
+                transition: 'opacity 0.18s ease',
+            },
+        };
+    });
     fullNodes.value = [...fullNodes.value];
+    fullEdges.value = [...fullEdges.value];
     if (selectedNodeId.value) {
         const node = fullNodes.value.find((n) => n.id === selectedNodeId.value);
-        if (!node || node.hidden) selectedNodeId.value = null;
+        if (!node || (node.style?.opacity ?? 1) < 1) selectedNodeId.value = null;
     }
 }
 
@@ -317,8 +363,10 @@ async function loadFsEntries(dir) {
         fsEntries.value = res.entries ?? [];
         fsBrowse.value = res.path ?? dir ?? '/';
     } else {
+        // Silencioso: el FS puede no estar disponible en este entorno
+        // (la ruta del picker queda vacía; el error solo aparece si el
+        // usuario lo escribe y lo intenta guardar).
         fsEntries.value = [];
-        errorMsg.value = res?.error ?? 'Error';
     }
 }
 
@@ -410,7 +458,8 @@ async function resetLayout() {
 
 /* ───── eventos de canvas ───── */
 
-function onNodeClick(node) {
+function onNodeClick({ node }) {
+    if (!node) return;
     selectedNodeId.value = node.id;
     selectedEdgeId.value = null;
     if (node.type === 'agent') {
@@ -418,7 +467,8 @@ function onNodeClick(node) {
     }
 }
 
-function onEdgeClick(edge) {
+function onEdgeClick({ edge }) {
+    if (!edge) return;
     selectedEdgeId.value = edge.id;
     selectedNodeId.value = null;
 }
@@ -430,6 +480,17 @@ function onPaneClick() {
 
 function onNodeDragStop() {
     schedulePersist();
+}
+
+function onNodesChange(changes) {
+    // applyNodeChanges muta en sitio; copiamos para propagar al store.
+    const next = applyNodeChanges(changes, fullNodes.value.map((n) => ({ ...n, position: { ...n.position }, data: { ...n.data } })));
+    fullNodes.value = next;
+}
+
+function onEdgesChange(changes) {
+    const next = applyEdgeChanges(changes, fullEdges.value.map((e) => ({ ...e, data: { ...e.data } })));
+    fullEdges.value = next;
 }
 
 function onConnect(connection) {
@@ -564,6 +625,7 @@ onBeforeUnmount(() => {
             <!-- Canvas -->
             <div class="agent-graph__canvas">
                 <VueFlow
+                    ref="flowRef"
                     :nodes="fullNodes"
                     :edges="fullEdges"
                     :node-types="nodeTypes"
@@ -574,7 +636,8 @@ onBeforeUnmount(() => {
                     :fit-view-on-init="true"
                     :min-zoom="0.2"
                     :max-zoom="2.5"
-                    :default-viewport="{ x: 40, y: 40 }"
+                    @nodes-change="onNodesChange"
+                    @edges-change="onEdgesChange"
                     @node-click="onNodeClick"
                     @edge-click="onEdgeClick"
                     @connect="onConnect"

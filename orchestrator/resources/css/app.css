@@ -1,5 +1,8 @@
 /* TAAP v1: Bootstrap 5 (design.md D8). Sin Tailwind/Flux. */
 @import 'bootstrap/dist/css/bootstrap.min.css';
+/* Vue Flow (lienzo del grafo, agent-graph): estilos base + tema por defecto. */
+@import '@vue-flow/core/dist/style.css';
+@import '@vue-flow/core/dist/theme-default.css';
 /* Set de iconos de la web (brand-identity D2): empaquetado local, sin CDN. */
 @import 'bootstrap-icons/font/bootstrap-icons.css';
 

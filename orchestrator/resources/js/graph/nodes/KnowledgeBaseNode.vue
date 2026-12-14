@@ -1,10 +1,12 @@
 <script setup>
 import { Handle } from '@vue-flow/core';
 
+defineOptions({ inheritAttrs: false });
+
 const props = defineProps({
     id: { type: String, required: true },
     selected: { type: Boolean, default: false },
-    connectable: { type: Object, default: () => ({}) },
+    connectable: { type: [Boolean, Number, String, Function], default: undefined },
     data: { type: Object, default: () => ({}) },
 });
 </script>

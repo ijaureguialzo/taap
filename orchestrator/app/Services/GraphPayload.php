@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\FsMountMode;
 use App\Models\Agent;
 use App\Models\AgentConnection;
 use App\Models\AgentFsMount;
+use App\Models\AgentKnowledgeBase;
+use App\Models\AgentMcpServer;
 use App\Models\GraphLayout;
 use App\Models\KnowledgeBase;
 use App\Models\McpServer;
@@ -137,7 +140,7 @@ class GraphPayload
 
         // knowledge-base: pivot agent_knowledge_bases
         $kbIds = $kbs->pluck('id')->all();
-        $kbEdges = \App\Models\AgentKnowledgeBase::query()
+        $kbEdges = AgentKnowledgeBase::query()
             ->whereIn('agent_id', $agentIds)
             ->whereIn('knowledge_base_id', $kbIds)
             ->get();
@@ -159,7 +162,7 @@ class GraphPayload
 
         // mcp-server: pivot agent_mcp_servers
         $mcpIds = $servers->pluck('id')->all();
-        $mcpEdges = \App\Models\AgentMcpServer::query()
+        $mcpEdges = AgentMcpServer::query()
             ->whereIn('agent_id', $agentIds)
             ->whereIn('mcp_server_id', $mcpIds)
             ->get();
@@ -185,7 +188,7 @@ class GraphPayload
             if (! $agent) {
                 continue;
             }
-            $mode = $mount->mode instanceof \App\Enums\FsMountMode ? $mount->mode->value : (string) $mount->mode;
+            $mode = $mount->mode instanceof FsMountMode ? $mount->mode->value : (string) $mount->mode;
             $path = (string) $mount->path;
             $edges[] = [
                 'id' => 'edge:fs:'.$agent->id.'->'.$path,

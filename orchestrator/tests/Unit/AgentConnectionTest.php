@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\Agent;
 use App\Models\AgentConnection;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
@@ -38,7 +39,7 @@ class AgentConnectionTest extends TestCase
             [$conn->agent_id, $conn->peer_agent_id],
         );
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
 
         AgentConnection::create(['agent_id' => $a->id, 'peer_agent_id' => $b->id]);
     }

@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use Database\Factories\GraphLayoutFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 /**
  * Layout del grafo del usuario (agent-graph design D6): una fila por
