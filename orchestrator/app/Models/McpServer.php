@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use Database\Factories\McpServerFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class McpServer extends Model
 {
+    /** @use HasFactory<McpServerFactory> */
+    use HasFactory;
+
     protected $table = 'mcp_servers';
 
     protected $fillable = [
