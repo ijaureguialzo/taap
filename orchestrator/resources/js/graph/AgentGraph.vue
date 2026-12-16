@@ -676,7 +676,7 @@ onBeforeUnmount(() => {
                             <span class="badge text-bg-secondary">{{ selectedNode.data.runtime }}</span>
                             <span v-if="selectedNode.data.model_name" class="badge text-bg-light">{{ selectedNode.data.model_name }}</span>
                         </div>
-                        <div class="agent-graph__panel-status" :class="`graph-node__status--${selectedNode.data.status}`">
+                        <div class="graph-node__status agent-graph__panel-status" :class="`graph-node__status--${selectedNode.data.status}`">
                             <i :class="`bi bi-${selectedNode.data.statusIcon ?? 'pause-circle'}`" aria-hidden="true"></i>
                             <span>{{ selectedNode.data.statusLabel ?? selectedNode.data.status }}</span>
                         </div>

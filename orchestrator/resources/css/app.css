@@ -130,6 +130,15 @@
     --taap-ct-btn-warning: #FFFFFF #B45309;
     --taap-ct-link: #1B6863 #F6F8F9;
     --taap-ct-ink: #125E7A #F6F8F9;
+
+    /* Pildora de estado de nodo (grafo): auditada AA al igual que el resto. */
+    --taap-ct-graph-starting: #8A5A00 #FDEFD6;
+    --taap-ct-graph-working: #1A6E3F #D2EBDE;
+    --taap-ct-graph-waiting-approval: #1E3D8F #D7E4FC;
+    --taap-ct-graph-error: #8F1F24 #FBDADA;
+    --taap-ct-graph-stopped: #555555 #DDDDDD;
+    --taap-ct-graph-offline: #555555 #E0E0E0;
+    --taap-ct-graph-idle: #666666 #EAEAEA;
 }
 
 /* Overrides de Bootstrap — MODO OSCURO (superficies slate frias, no negro
@@ -205,6 +214,15 @@
     --taap-ct-btn-warning: #FFFFFF #B45309;
     --taap-ct-link: #79CFC9 #10161B;
     --taap-ct-ink: #67C3E0 #10161B;
+
+    /* Pildora de estado de nodo (grafo): auditada AA al igual que el resto. */
+    --taap-ct-graph-starting: #9BD9F0 #273D47;
+    --taap-ct-graph-working: #6FE0A1 #1F3E37;
+    --taap-ct-graph-waiting-approval: #F3BE6B #3C372D;
+    --taap-ct-graph-error: #F38F8F #3D2E34;
+    --taap-ct-graph-stopped: #C3CBD2 #2F383F;
+    --taap-ct-graph-offline: #C3CBD2 #343D45;
+    --taap-ct-graph-idle: #C3CBD2 #2D353D;
 }
 
 /* Botones: el CSS de Bootstrap trae los --bs-btn-* con hex hardcodeado,
@@ -1051,6 +1069,16 @@ html.js time.tl-time:not(.is-ready) {
 .graph-node__status--stopped { background: rgba(120, 120, 120, 0.25); color: #555; }
 .graph-node__status--offline { background: rgba(150, 150, 150, 0.3); color: #555; }
 .graph-node__status--idle { background: rgba(150, 150, 150, 0.2); color: #666; }
+/* Modo oscuro: mismos tintos suaves pero con texto claro de variante «dark» de la
+ * paleta, auditado AA en la tabla --taap-ct-graph-* (el texto oscuro del claro
+ * queda por debajo de 2.1:1 sobre el fondo oscuro del lienzo). */
+[data-bs-theme="dark"] .graph-node__status--starting { background: rgba(103, 195, 224, 0.16); color: #9BD9F0; }
+[data-bs-theme="dark"] .graph-node__status--working { background: rgba(52, 201, 123, 0.16); color: #6FE0A1; }
+[data-bs-theme="dark"] .graph-node__status--waiting-approval { background: rgba(232, 163, 61, 0.16); color: #F3BE6B; }
+[data-bs-theme="dark"] .graph-node__status--error { background: rgba(240, 106, 106, 0.16); color: #F38F8F; }
+[data-bs-theme="dark"] .graph-node__status--stopped { background: rgba(154, 166, 176, 0.16); color: #C3CBD2; }
+[data-bs-theme="dark"] .graph-node__status--offline { background: rgba(154, 166, 176, 0.2); color: #C3CBD2; }
+[data-bs-theme="dark"] .graph-node__status--idle { background: rgba(154, 166, 176, 0.14); color: #C3CBD2; }
 .graph-node__status .bi { font-size: 0.75rem; }
 
 /* Aristas */
@@ -1113,7 +1141,8 @@ html.js time.tl-time:not(.is-ready) {
     border-radius: 0.35rem;
     font-size: 0.78rem;
     margin: 0.2rem 0;
-    background: color-mix(in srgb, var(--bs-secondary) 14%, transparent);
+    /* El fondo lo aporta la clase compartida .graph-node__status (misma píldora
+     * que el nodo): este bloque solo ajusta el layout del panel. */
 }
 
 .agent-graph__panel-desc {
