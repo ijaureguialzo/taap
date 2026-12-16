@@ -413,6 +413,51 @@ class IndexContainerControlsTest extends TestCase
         }
     }
 
+    public function test_restart_from_row_does_not_require_quota_even_when_stopped(): void
+    {
+        // La cuota al 1 (el agente de setUp está en ejecución): el reinicio
+        // de un agente parado NO debe fallar por cuota (fila).
+        $this->user->agent_quota = 1;
+        $this->user->save();
+        $stopped = $this->makeAgent(['name' => 'Parado']);
+
+        $test = $this->index();
+        $test->call('restartAgent', $stopped->id);
+
+        $this->assertSame(1, $this->calls['restart']);
+        $this->assertSame(AgentStatus::Starting, $stopped->refresh()->status);
+    }
+
+    public function test_bulk_restart_does_not_require_quota_when_quota_exhausted(): void
+    {
+        $this->user->agent_quota = 1;
+        $this->user->save();
+        $stoppedA = $this->makeAgent(['name' => 'A']);
+        $stoppedB = $this->makeAgent(['name' => 'B']);
+
+        $test = $this->index();
+        $test->set('selected', [$stoppedA->id, $stoppedB->id]);
+        $test->call('restartSelected');
+
+        $this->assertSame(2, $this->calls['restart'], 'ambos reinicios proceden sin cuota');
+        $this->assertSame(AgentStatus::Starting, $stoppedA->refresh()->status);
+        $this->assertSame(AgentStatus::Starting, $stoppedB->refresh()->status);
+    }
+
+    public function test_start_agent_still_refused_by_quota_after_restart_change(): void
+    {
+        // Control: el arranque sigue exigiendo cuota (no regresar a 6.1).
+        $this->user->agent_quota = 1;
+        $this->user->save();
+        $stopped = $this->makeAgent(['name' => 'Parado']);
+
+        $test = $this->index();
+        $test->call('startAgent', $stopped->id);
+
+        $this->assertSame(0, $this->calls['start']);
+        $this->assertSame(AgentStatus::Stopped, $stopped->refresh()->status);
+    }
+
     public function test_receive_agent_event_updates_live_status_in_silence(): void
     {
         $test = $this->index();

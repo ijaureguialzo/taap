@@ -139,17 +139,10 @@ class Index extends Component
             return;
         }
 
+        // El reinicio NO exige cuota (ni si el agente está detenido):
+        // igual que la parada (spec agent-lifecycle, "Restart does not
+        // require quota"). Solo los arranques la exigen.
         $manager = app(AgentManager::class);
-
-        if (! $agent->status->isRunning()) {
-            try {
-                $manager->assertQuota(Auth::user());
-            } catch (QuotaExceededException $e) {
-                session()->flash('error', $e->getMessage());
-
-                return;
-            }
-        }
 
         try {
             $agent = $manager->restart($agent);
@@ -224,7 +217,6 @@ class Index extends Component
 
     public function restartSelected(): void
     {
-        $user = Auth::user();
         $manager = app(AgentManager::class);
         $restarted = 0;
         $skipped = 0;
@@ -234,16 +226,8 @@ class Index extends Component
                 continue;
             }
 
-            if (! $agent->status->isRunning()) {
-                try {
-                    $manager->assertQuota($user);
-                } catch (QuotaExceededException) {
-                    $skipped++;
-
-                    continue;
-                }
-            }
-
+            // El reinicio NO exige cuota (fila y masivo, igual que parada):
+            // solo los arranques la exigen.
             try {
                 $agent = $manager->restart($agent);
                 $restarted++;
