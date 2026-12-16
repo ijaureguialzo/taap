@@ -394,6 +394,28 @@ Notas de operación:
   Para operar a todos a la vez con una sola acción, ver
   [«Operaciones Docker de la flota de agentes»](#operaciones-docker-de-la-flota-de-agentes).
 
+## Límites de recursos por agente
+
+Cada agente puede llevar límites de **CPU** (decimal, 0–32) y **memoria**
+(formato Docker: `512m`, `1g`, `1024k`, …). Ambos son opcionales:
+**null = sin límite**.
+
+- **Web**: la vista avanzada de configuración (Agentes → ficha → «Configuración
+  avanzada») tiene las entradas CPU/Memoria junto al reinicio automático;
+  guardar con cambios recrea el contenedor (la sesión se conserva en el volumen).
+- **API v1**: `cpu`/`memory` en `POST /api/v1/agents` y `PUT
+  /api/v1/agents/{id}` (`cpu`: numeric 0–32; `memory`: regex de formato Docker).
+  El payload del agente (index/show/update/store) los incluye.
+- **App iOS**: la hoja de ajustes tiene las mismas entradas (mismas reglas de
+  validación) y la ficha lo muestra.
+- **Plantillas**: la creación pre-rellena CPU y Memoria desde la plantilla
+  (modificable antes de crear) y el agente se crea con esos valores.
+
+Al cambiar los límites, el orquestador los aplica **recreando el contenedor**
+(`docker create --cpus/--memory`), vía `needsMountRecreate()`: el reinicio
+(fila o masivo) no requiere cuota (igual que la parada); solo los arranques
+la exigen.
+
 ## Operaciones Docker de la flota de agentes
 
 Los contenedores de agentes nacen con la etiqueta compose
