@@ -378,6 +378,139 @@ class AgentsTest extends TestCase
         $this->assertDatabaseCount('agents', 0);
     }
 
+    /* ---------- límites de recursos (3.1/3.2/3.3) ---------- */
+
+    public function test_store_persists_and_exposes_cpu_and_memory_limits(): void
+    {
+        $this->postJson('/api/v1/agents', [
+            'name' => 'con-limites',
+            'runtime' => 'pi',
+            'cpu' => 2.5,
+            'memory' => '1g',
+        ])->assertCreated()
+            ->assertJsonPath('agent.cpu', 2.5)
+            ->assertJsonPath('agent.memory', '1g');
+
+        $agent = Agent::first();
+        $this->assertSame(2.5, $agent->refresh()->cpu);
+        $this->assertSame('1g', $agent->memory);
+    }
+
+    public function test_show_and_index_payloads_expose_limits(): void
+    {
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'status' => AgentStatus::Idle,
+            'cpu' => 2.5,
+            'memory' => '1g',
+        ]);
+
+        $this->getJson("/api/v1/agents/{$agent->id}")
+            ->assertOk()
+            ->assertJsonPath('agent.cpu', 2.5)
+            ->assertJsonPath('agent.memory', '1g');
+
+        $this->getJson('/api/v1/agents')
+            ->assertOk()
+            ->assertJsonPath('agents.0.cpu', 2.5)
+            ->assertJsonPath('agents.0.memory', '1g');
+    }
+
+    public function test_store_rejects_invalid_cpu_and_memory_with_clear_message(): void
+    {
+        $this->postJson('/api/v1/agents', [
+            'name' => 'bad-cpu',
+            'runtime' => 'pi',
+            'cpu' => 33,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['cpu']);
+
+        $this->postJson('/api/v1/agents', [
+            'name' => 'bad-memory',
+            'runtime' => 'pi',
+            'memory' => '512kk',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['memory']);
+
+        $this->postJson('/api/v1/agents', [
+            'name' => 'bad-negative',
+            'runtime' => 'pi',
+            'cpu' => -1,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['cpu']);
+
+        $this->assertDatabaseCount('agents', 0);
+    }
+
+    public function test_update_rejects_invalid_limits_and_keeps_previous_values(): void
+    {
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'cpu' => 2,
+            'memory' => '512m',
+        ]);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'cpu' => 99,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['cpu']);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'memory' => 'no es memoria',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['memory']);
+
+        $agent->refresh();
+        $this->assertSame(2.0, $agent->cpu);
+        $this->assertSame('512m', $agent->memory);
+    }
+
+    public function test_update_with_changed_limits_recreates_via_restart_and_returns_new_payload(): void
+    {
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'status' => AgentStatus::Idle,
+            'cpu' => 2,
+            'memory' => '512m',
+        ]);
+
+        $manager = $this->createMock(AgentManager::class);
+        $manager->expects($this->once())->method('restart')->willReturnArgument(0);
+        $this->app->instance(AgentManager::class, $manager);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'cpu' => 4,
+            'memory' => '2g',
+        ])->assertOk()
+            ->assertJsonPath('agent.cpu', 4)
+            ->assertJsonPath('agent.memory', '2g');
+
+        $this->assertSame(4.0, $agent->refresh()->cpu);
+        $this->assertSame('2g', $agent->memory);
+    }
+
+    public function test_update_with_unchanged_limits_does_not_restart(): void
+    {
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'status' => AgentStatus::Idle,
+            'cpu' => 2,
+            'memory' => '512m',
+        ]);
+
+        $manager = $this->createMock(AgentManager::class);
+        $manager->expects($this->never())->method('restart');
+        $this->app->instance(AgentManager::class, $manager);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'cpu' => 2,
+            'memory' => '512m',
+        ])->assertOk();
+    }
+
     /* ---------- egress reconfigure ---------- */
 
     public function test_update_triggers_egress_sync_with_new_sites(): void

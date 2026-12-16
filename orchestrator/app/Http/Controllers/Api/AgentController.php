@@ -53,6 +53,7 @@ class AgentController extends Controller
                 }
             }],
             'working_dir' => ['nullable', 'string', 'max:255'],
+            ...$this->resourceLimitRules(),
             'mcp_server_ids' => ['array'],
             'mcp_server_ids.*' => ['integer', 'exists:mcp_servers,id'],
             // Carpetas del FS compartido (shared-filesystem): path canonico
@@ -80,6 +81,8 @@ class AgentController extends Controller
             'working_dir' => $data['working_dir'] ?? null,
             'image' => config('taap.runtimes.'.$data['runtime'].'.image'),
             'status' => AgentStatus::Offline,
+            'cpu' => $data['cpu'] ?? null,
+            'memory' => $data['memory'] ?? null,
         ]);
         $agent->save();
 
@@ -127,6 +130,7 @@ class AgentController extends Controller
                 }
             }],
             'auto_restart' => ['boolean'],
+            ...$this->resourceLimitRules(),
             'working_dir' => ['nullable', 'string', 'max:255'],
             'mcp_server_ids' => ['array'],
             'mcp_server_ids.*' => ['integer', 'exists:mcp_servers,id'],
@@ -156,6 +160,12 @@ class AgentController extends Controller
         $mcpChanged = array_key_exists('mcp_server_ids', $data);
         $fsChanged = array_key_exists('fs_mounts', $data)
             && $this->fsMountsDiffer($agent, $data['fs_mounts']);
+        $limitsChanged = (array_key_exists('cpu', $data) && $this->normalizedCpu($data['cpu']) !== $this->normalizedCpu($agent->cpu))
+            || (array_key_exists('memory', $data) && ($data['memory'] ?? null) !== $agent->memory);
+        // El cambio de límites es un cambio de spec inmutable post-create:
+        // se aplica igual que los mounts, con restart() directo (la
+        // recreación la detecta needsMountRecreate, para CUALQUIER runtime,
+        // incluído Claude cuyo applyConfig no reinicia).
         $configChanged = $systemPromptChanged || $modelChanged || $autoRestartChanged || $mcpChanged || $fsChanged;
 
         DB::transaction(function () use ($agent, $data, $current, $oldSites, $newSites, $sitesChanged) {
@@ -166,6 +176,8 @@ class AgentController extends Controller
                 'system_prompt' => $data['system_prompt'] ?? $agent->system_prompt,
                 'internet_enabled' => $data['internet_enabled'] ?? $agent->internet_enabled,
                 'auto_restart' => $data['auto_restart'] ?? $agent->auto_restart,
+                'cpu' => array_key_exists('cpu', $data) ? $data['cpu'] : $agent->cpu,
+                'memory' => array_key_exists('memory', $data) ? $data['memory'] : $agent->memory,
                 'working_dir' => $data['working_dir'] ?? $agent->working_dir,
                 'allowed_sites' => $newSites,
             ]);
@@ -189,8 +201,12 @@ class AgentController extends Controller
         // Los mounts cambian el spec del contenedor: se aplica el flujo 6.5
         // sincronamente (recrea si cambian; la sesion se conserva en el
         // volumen). El dispatch va fuera de la transaccion de mutacion.
-        if ($fsChanged) {
-            $this->syncFsMounts($agent, $data['fs_mounts']);
+        if ($fsChanged || $limitsChanged) {
+            // Cambio de spec inmutable post-create (mounts / límites): se
+            // aplica con restart() sincronico (recrea si needsMountRecreate).
+            if ($fsChanged) {
+                $this->syncFsMounts($agent, $data['fs_mounts']);
+            }
             $this->manager->restart($agent->refresh());
         } elseif ($configChanged) {
             // Cambio de config renderizada (modelo/prompt/auto_restart/MCP):
@@ -311,6 +327,30 @@ class AgentController extends Controller
      * @return array<string, mixed>
      */
     /**
+     * Reglas de validación de los límites de recursos (design D2):
+     * cpu nullable numeric [0,32]; memory nullable con formato Docker.
+     *
+     * @return array<string, list<mixed>>
+     */
+    protected function resourceLimitRules(): array
+    {
+        return [
+            'cpu' => ['nullable', 'numeric', 'min:0', 'max:32'],
+            'memory' => ['nullable', 'string', 'max:32', 'regex:/^\d+(\.\d+)?(b|k|kb|kib|m|mb|mib|g|gb|gib|t|tb)$/i'],
+        ];
+    }
+
+    /** Normaliza un valor de cpu (float) para compararlo con tolerancia. */
+    protected function normalizedCpu(mixed $value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return round((float) $value, 2);
+    }
+
+    /**
      * ¿La lista de carpetas del payload difiere de la actual? (mismo path +
      * modo, sin orden). Permite evitar sync + restart cuando el payload es
      * idéntico.
@@ -368,6 +408,8 @@ class AgentController extends Controller
             'internet_enabled' => $agent->internet_enabled,
             'allowed_sites' => $agent->allowedSites(),
             'auto_restart' => $agent->auto_restart,
+            'cpu' => $agent->cpu !== null ? (float) $agent->cpu : null,
+            'memory' => $agent->memory,
             'system_prompt' => $full ? $agent->system_prompt : null,
             'working_dir' => $agent->working_dir,
             'token_prefix' => $agent->token?->token_prefix,
