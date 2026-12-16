@@ -14,6 +14,8 @@ struct AgentSettingsSheet: View {
     @State private var systemPrompt = ""
     @State private var workingDir = ""
     @State private var allowedSitesText = ""
+    @State private var cpuLimit = ""
+    @State private var memoryLimit = ""
     @State private var mcpCatalog: [McpSummary] = []
     @State private var selectedMcp = Set<Int>()
     @State private var busy = false
@@ -76,6 +78,13 @@ struct AgentSettingsSheet: View {
                     TextField("working_dir (opcional)", text: $workingDir)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                    TextField(appState.t("settings.limits_cpu"), text: $cpuLimit)
+                        .keyboardType(.decimalPad)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField(appState.t("settings.limits_memory"), text: $memoryLimit)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                 }
 
                 Section(appState.t("settings.system_prompt")) {
@@ -120,6 +129,12 @@ struct AgentSettingsSheet: View {
                     allowedSitesText = a.allowedSites.joined(separator: "\n")
                     selectedModel = a.model?.id
                     selectedMcp = Set((a.mcpServers ?? []).map { $0.id })
+                    if let cpu = a.cpu {
+                        cpuLimit = cpu == cpu.rounded() ? "\(Int(cpu))" : "\(cpu)"
+                    } else {
+                        cpuLimit = ""
+                    }
+                    memoryLimit = a.memory ?? ""
                     // Solo los modelos compatibles con el runtime del agente
                     // (el runtime no es editable por la API; design D5: el
                     // cliente no decide, el servidor filtra). Un runtime que
@@ -210,11 +225,51 @@ struct AgentSettingsSheet: View {
         return s.range(of: "^\\d{1,3}(\\.\\d{1,3}){3}$", options: .regularExpression) != nil
     }
 
+    /// Parsea el texto de CPU del formulario ("" → nil; decimal 0–32).
+    /// Devuelve (valor, error de usuario).
+    private func parseCpu() -> (value: Double?, error: String?) {
+        let raw = cpuLimit.trimmingCharacters(in: .whitespaces)
+        if raw.isEmpty { return (nil, nil) }
+        let normalized = raw.replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(normalized), value >= 0, value <= 32 else {
+            return (nil, appState.t("settings.invalid_limits_cpu"))
+        }
+        return (value, nil)
+    }
+
+    /// Parsea el texto de memoria ("" → nil; formato Docker: 512m, 1g, 1024k…).
+    /// Devuelve (valor, error de usuario).
+    private func parseMemory() -> (value: String?, error: String?) {
+        let raw = memoryLimit.trimmingCharacters(in: .whitespaces)
+        if raw.isEmpty { return (nil, nil) }
+        let pattern = "^\\d+(\\.\\d+)?(b|k|kb|kib|m|mb|mib|g|gb|gib|t|tb)$"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return (nil, appState.t("settings.invalid_limits_memory"))
+        }
+        let range = NSRange(raw.startIndex..<raw.endIndex, in: raw)
+        guard regex.firstMatch(in: raw, range: range) != nil else {
+            return (nil, appState.t("settings.invalid_limits_memory"))
+        }
+        return (raw, nil)
+    }
+
     private func save() async {
         guard let agent else { return }
         busy = true
         error = nil
         guard let sites = parseSites() else { busy = false; return }
+        let cpu: Double?
+        let memory: String?
+        let cpuParsed = parseCpu()
+        if let message = cpuParsed.error {
+            error = message; busy = false; return
+        }
+        cpu = cpuParsed.value
+        let memoryParsed = parseMemory()
+        if let message = memoryParsed.error {
+            error = message; busy = false; return
+        }
+        memory = memoryParsed.value
         do {
             let updated = try await appState.api.updateAgent(id: agentId, AgentUpdate(
                 name: agent.name, // la API lo exige (required); no se edita en v1
@@ -225,7 +280,9 @@ struct AgentSettingsSheet: View {
                 auto_restart: autoRestart,
                 working_dir: workingDir.isEmpty ? nil : workingDir,
                 mcp_server_ids: Array(selectedMcp).sorted(),
-                allowed_sites: sites
+                allowed_sites: sites,
+                cpu: cpu,
+                memory: memory
             ))
             onSaved(updated)
             dismiss()

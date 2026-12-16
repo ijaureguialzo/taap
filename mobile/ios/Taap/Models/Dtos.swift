@@ -73,6 +73,11 @@ struct AgentDTO: Decodable, Identifiable, Hashable {
     /// Lista de sitios permitidos (hostless permitidos por agente,
     /// per-agent-egress-allowlist). Ausente en un orquestador viejo -> [].
     let allowedSites: [String]
+    /// Límite de CPU (decimal, p. ej. 2.5). Ausente en un orquestador viejo
+    /// -> nil (sin límite, spec agent-resource-limits).
+    let cpu: Double?
+    /// Límite de memoria en formato Docker (p. ej. "512m", "1g").
+    let memory: String?
 
     enum CodingKeys: String, CodingKey {
         case id, name, description, runtime, status, model, owner
@@ -83,6 +88,7 @@ struct AgentDTO: Decodable, Identifiable, Hashable {
         case lastActiveAt = "last_active_at"
         case mcpServers = "mcp_servers"
         case allowedSites = "allowed_sites"
+        case cpu, memory
     }
 
     init(from decoder: Decoder) throws {
@@ -102,6 +108,9 @@ struct AgentDTO: Decodable, Identifiable, Hashable {
         mcpServers = try c.decodeIfPresent([McpSummary].self, forKey: .mcpServers)
         // Tolerante a orquestadores viejos (campo ausente -> lista vacia).
         allowedSites = try c.decodeIfPresent([String].self, forKey: .allowedSites) ?? []
+        // Tolerante a orquestadores viejos: ausente -> nil (sin límite).
+        cpu = try c.decodeIfPresent(Double.self, forKey: .cpu)
+        memory = try c.decodeIfPresent(String.self, forKey: .memory)
     }
 
     var statusColorName: String {
@@ -149,11 +158,16 @@ struct AgentUpdate: Encodable {
     let mcp_server_ids: [Int]?
     /// Lista de sitios permitidos (hostnames); solo se codifica si viene.
     let allowed_sites: [String]?
+    /// Límite de CPU (decimal); solo se codifica si viene. nil = sin límite.
+    let cpu: Double?
+    /// Límite de memoria en formato Docker; solo se codifica si viene.
+    let memory: String?
 
     init(name: String? = nil, description: String? = nil, model_id: Int? = nil,
          system_prompt: String? = nil, internet_enabled: Bool? = nil,
          auto_restart: Bool? = nil, working_dir: String? = nil,
-         mcp_server_ids: [Int]? = nil, allowed_sites: [String]? = nil) {
+         mcp_server_ids: [Int]? = nil, allowed_sites: [String]? = nil,
+         cpu: Double? = nil, memory: String? = nil) {
         self.name = name
         self.description = description
         self.model_id = model_id
@@ -163,6 +177,8 @@ struct AgentUpdate: Encodable {
         self.working_dir = working_dir
         self.mcp_server_ids = mcp_server_ids
         self.allowed_sites = allowed_sites
+        self.cpu = cpu
+        self.memory = memory
     }
 
     enum CodingKeys: String, CodingKey {
@@ -173,6 +189,7 @@ struct AgentUpdate: Encodable {
         case working_dir = "working_dir"
         case mcp_server_ids = "mcp_server_ids"
         case allowed_sites = "allowed_sites"
+        case cpu, memory
     }
 
     func encode(to encoder: Encoder) throws {
@@ -186,6 +203,10 @@ struct AgentUpdate: Encodable {
         if let working_dir { try c.encode(working_dir, forKey: .working_dir) }
         if let mcp_server_ids { try c.encode(mcp_server_ids, forKey: .mcp_server_ids) }
         if let allowed_sites { try c.encode(allowed_sites, forKey: .allowed_sites) }
+        // null explícito: permite LIMPIAR el límite (el servidor lo lee como
+        // null → sin límite). Los demás campos opcionales siguen ausentes.
+        if let cpu { try c.encode(cpu, forKey: .cpu) } else { try c.encodeNil(forKey: .cpu) }
+        if let memory { try c.encode(memory, forKey: .memory) } else { try c.encodeNil(forKey: .memory) }
     }
 }
 

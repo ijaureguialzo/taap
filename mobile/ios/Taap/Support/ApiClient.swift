@@ -189,7 +189,7 @@ final class ApiClient {
         return res.agent
     }
 
-    func createAgent(name: String, runtime: String, modelId: Int, internet: Bool = false, autoRestart: Bool = true, systemPrompt: String? = nil) async throws -> AgentDTO {
+    func createAgent(name: String, runtime: String, modelId: Int, internet: Bool = false, autoRestart: Bool = true, systemPrompt: String? = nil, cpu: Double? = nil, memory: String? = nil) async throws -> AgentDTO {
         var body: [String: AnyEncodable] = [
             "name": .init(name),
             "runtime": .init(runtime),
@@ -200,6 +200,8 @@ final class ApiClient {
         if let systemPrompt, !systemPrompt.isEmpty {
             body["system_prompt"] = .init(systemPrompt)
         }
+        if let cpu { body["cpu"] = .init(cpu) }
+        if let memory, !memory.isEmpty { body["memory"] = .init(memory) }
         let res: AgentEnvelope = try await request("api/v1/agents", method: "POST", body: body)
         return res.agent
     }

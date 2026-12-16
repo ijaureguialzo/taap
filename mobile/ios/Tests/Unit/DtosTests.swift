@@ -186,6 +186,56 @@ final class FilesEnvelopeTests: XCTestCase {
     }
 }
 
+final class AgentLimitsDTOTests: XCTestCase {
+    private let decoder = JSONDecoder()
+
+    func test_agent_with_limits_decodes() throws {
+        let json = """
+        {"id": 9, "name": "limits", "description": null, "runtime": "pi", "status": "idle",
+         "model": null, "internet_enabled": false, "auto_restart": true,
+         "system_prompt": null, "working_dir": null, "owner": null,
+         "last_active_at": null, "mcp_servers": null,
+         "allowed_sites": [], "cpu": 2.5, "memory": "1g"}
+        """
+
+        let a = try decoder.decode(AgentDTO.self, from: Data(json.utf8))
+        XCTAssertEqual(a.cpu, 2.5)
+        XCTAssertEqual(a.memory, "1g")
+    }
+
+    /// Un orquestador viejo (sin los campos) decodifica con nil (sin límite).
+    func test_agent_without_limits_decodes_to_nil() throws {
+        let json = """
+        {"id": 10, "name": "old", "description": null, "runtime": "pi", "status": "idle",
+         "model": null, "internet_enabled": false, "auto_restart": true,
+         "system_prompt": null, "working_dir": null, "owner": null,
+         "last_active_at": null, "mcp_servers": null}
+        """
+
+        let a = try decoder.decode(AgentDTO.self, from: Data(json.utf8))
+        XCTAssertNil(a.cpu)
+        XCTAssertNil(a.memory)
+    }
+
+    /// AgentUpdate codifica cpu/memory solo cuando hay valor.
+    func test_agent_update_encodes_limits_when_present() throws {
+        let update = AgentUpdate(name: "x", cpu: 2.5, memory: "1g")
+        let data = try JSONEncoder().encode(update)
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+        XCTAssertEqual(json["cpu"] as? Double, 2.5)
+        XCTAssertEqual(json["memory"] as? String, "1g")
+
+        // null explícito: permite LIMPIAR el límite (el servidor lo lee como null)
+        let withoutLimits = AgentUpdate(name: "x")
+        let data2 = try JSONEncoder().encode(withoutLimits)
+        let json2 = try JSONSerialization.jsonObject(with: data2) as? [String: Any] ?? [:]
+        XCTAssertNotNil(json2["cpu"])
+        XCTAssertTrue(json2["cpu"] is NSNull)
+        XCTAssertNotNil(json2["memory"])
+        XCTAssertTrue(json2["memory"] is NSNull)
+    }
+}
+
 final class AgentTemplateDTOTests: XCTestCase {
     private let decoder = JSONDecoder()
 

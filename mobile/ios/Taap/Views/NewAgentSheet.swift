@@ -18,6 +18,9 @@ struct NewAgentSheet: View {
     /// re-restauracion, misma semantica que la web sobre ids de modelo).
     @State private var discardedModel: ModelDTO?
     @State private var internet = false
+    /// Límites de recursos de la plantilla aplicada (modificables antes de crear).
+    @State private var cpuLimit = ""
+    @State private var memoryLimit = ""
     @State private var templates: [AgentTemplateDTO] = []
     @State private var selectedTemplateId: Int? = nil
     @State private var applyingTemplate = false
@@ -79,6 +82,18 @@ struct NewAgentSheet: View {
 
                 Section {
                     Toggle(appState.t("agents.internet"), isOn: $internet)
+                }
+
+                Section {
+                    TextField(appState.t("settings.limits_cpu"), text: $cpuLimit)
+                        .keyboardType(.decimalPad)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField(appState.t("settings.limits_memory"), text: $memoryLimit)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text(appState.t("settings.limits_row_title"))
                 }
 
                 if let error {
@@ -161,6 +176,9 @@ struct NewAgentSheet: View {
 
         runtime = template.runtime
         internet = template.internet
+        // Límites de la plantilla pre-rellenados (modificables por el usuario).
+        cpuLimit = template.cpu.map { $0 == $0.rounded() ? "\(Int($0))" : "\($0)" } ?? ""
+        memoryLimit = template.memory ?? ""
 
         await refreshForRuntime(template.runtime)
 
@@ -237,16 +255,48 @@ struct NewAgentSheet: View {
 
     // MARK: - Creacion
 
+    private func parseLimits() -> (cpu: Double?, memory: String?, error: String?) {
+        let rawCpu = cpuLimit.trimmingCharacters(in: .whitespaces)
+        var cpu: Double? = nil
+        if !rawCpu.isEmpty {
+            let normalized = rawCpu.replacingOccurrences(of: ",", with: ".")
+            guard let value = Double(normalized), value >= 0, value <= 32 else {
+                return (nil, nil, appState.t("settings.invalid_limits_cpu"))
+            }
+            cpu = value
+        }
+        let rawMemory = memoryLimit.trimmingCharacters(in: .whitespaces)
+        if !rawMemory.isEmpty {
+            let pattern = "^\\d+(\\.\\d+)?(b|k|kb|kib|m|mb|mib|g|gb|gib|t|tb)$"
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+                return (nil, nil, appState.t("settings.invalid_limits_memory"))
+            }
+            let range = NSRange(rawMemory.startIndex..<rawMemory.endIndex, in: rawMemory)
+            guard regex.firstMatch(in: rawMemory, range: range) != nil else {
+                return (nil, nil, appState.t("settings.invalid_limits_memory"))
+            }
+        }
+        return (cpu, rawMemory.isEmpty ? nil : rawMemory, nil)
+    }
+
     private func create() async {
         guard let modelId, let runtime else { return }
         busy = true
         error = nil
+        let (cpu, memory, limitsError) = parseLimits()
+        if let limitsError {
+            self.error = limitsError
+            busy = false
+            return
+        }
         do {
             let agent = try await appState.api.createAgent(
                 name: name,
                 runtime: runtime,
                 modelId: modelId,
-                internet: internet
+                internet: internet,
+                cpu: cpu,
+                memory: memory
             )
             await appState.refreshAgents()
             onCreated(agent.id)

@@ -133,30 +133,55 @@ struct AgentDetailView: View {
     // MARK: - Cabecera
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(statusColor)
-                .frame(width: 9, height: 9)
-            Text(statusText)
-                .font(.subheadline.weight(.medium))
-            Spacer()
-            if let model = agent?.model {
-                Text(model.displayName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            HStack(spacing: 3) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
                 Circle()
-                    .fill(live ? TaapColor.success : TaapColor.textSecondary)
-                    .frame(width: 7, height: 7)
-                Text(live ? "WSS" : "…")
-                    .font(.caption2)
-                    .foregroundStyle(live ? TaapColor.success : TaapColor.textSecondary)
+                    .fill(statusColor)
+                    .frame(width: 9, height: 9)
+                Text(statusText)
+                    .font(.subheadline.weight(.medium))
+                Spacer()
+                if let model = agent?.model {
+                    Text(model.displayName)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                HStack(spacing: 3) {
+                    Circle()
+                        .fill(live ? TaapColor.success : TaapColor.textSecondary)
+                        .frame(width: 7, height: 7)
+                    Text(live ? "WSS" : "…")
+                        .font(.caption2)
+                        .foregroundStyle(live ? TaapColor.success : TaapColor.textSecondary)
+                }
             }
+            limitsRow
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+    }
+
+    /// Fila de límites de recursos (agent-resource-limits 5.4): «CPU n · MEM X»
+    /// (o «—» si el agente no tiene límites).
+    @ViewBuilder
+    private var limitsRow: some View {
+        Text(limitsLabel)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+    }
+
+    private var limitsLabel: String {
+        guard let agent else { return "—" }
+        guard agent.cpu != nil || agent.memory != nil else { return "—" }
+        var parts: [String] = []
+        if let cpu = agent.cpu {
+            parts.append("CPU \(String(format: "%g", cpu))")
+        }
+        if let memory = agent.memory {
+            parts.append("MEM \(memory)")
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var statusText: String {
