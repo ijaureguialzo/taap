@@ -32,7 +32,7 @@
 ## 6. Verification and docs
 
 - [x] 6.1 Run the full suite (`php artisan test`, Pint, `npm run build`) and fix any failures; verify all tests pass and the build is clean.
-- [ ] 6.2 Document the graph page in `docs/` (one short paragraph in the web docs if it exists) and verify the doc command/path is accurate.
+- [x] 6.2 Document the graph page in `docs/` (one short paragraph in the web docs if it exists) and verify the doc command/path is accurate.
 
 ## Workflow follow-up
 

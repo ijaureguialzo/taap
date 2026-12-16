@@ -153,6 +153,20 @@ generada `body_tsvector`); en sqlite usa LIKE (misma escala de datos, mismo
 contrato). En la app iOS, el filtro es local (la sesión ya trae el historial)
 y la exportación se comparte vía share sheet.
 
+## Grafo de agentes
+
+Pestaña «Grafo» en la barra de navegación (`/graph`, ruta `graph.index`): un
+lienzo global (Vue Flow) con los agentes visibles del usuario — propios o
+todos para el admin — y sus recursos (bases de conocimiento, servidores MCP
+y carpetas FS montadas), con aristas por tipo de conexión. El badge de
+estatus de cada agente se actualiza en vivo por Reverb. Se puede arrastrar
+los nodos (la posición se guarda con debounce en `graph_layouts` y se
+restablece con el control «Restablecer»), crear/eliminar conexiones desde el
+lienzo o el panel lateral (comunicación, KB, MCP, FS; KB/MCP reinician el
+agente y auditan igual que el ajustes del agente, FS reinicia el agente),
+y filtrar/buscar nodos por tipo. Las posiciones persistidas se respetan al
+navegar y no se pierden al filtrar.
+
 ## Plantillas de agente
 
 Cada usuario puede crear plantillas de agente — nombre, runtime, modelo
