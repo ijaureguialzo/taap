@@ -30,7 +30,8 @@ class DockerClient
      *               volumes?: list<string>, env?: array<string, string>,
      *               restart?: ?string, labels?: array<string, string>,
      *               cmd?: list<string>, openStdin?: bool, tty?: bool,
-     *               readonly?: bool, tmpfs?: list<string>}  $spec
+     *               readonly?: bool, tmpfs?: list<string>,
+     *               cpu?: float|int|null, memory?: string|null}  $spec
      */
     public function createContainer(array $spec): string
     {
@@ -57,6 +58,15 @@ class DockerClient
         foreach ($spec['env'] ?? [] as $key => $value) {
             $args[] = '--env';
             $args[] = "{$key}={$value}";
+        }
+
+        if ($spec['cpu'] !== null && $spec['cpu'] !== '') {
+            $args[] = '--cpus';
+            $args[] = (string) $spec['cpu'];
+        }
+        if (! empty($spec['memory'])) {
+            $args[] = '--memory';
+            $args[] = (string) $spec['memory'];
         }
 
         if (! empty($spec['restart'])) {
@@ -197,6 +207,28 @@ class DockerClient
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Límites actuales del contenedor (agent-resource-limits):
+     * [['nanoCpus' => int, 'memory' => int]] o `null` si la inspección falla.
+     * `memory` en bytes (0 = sin límite), `nanoCpus` en nanocores (0 = sin límite).
+     */
+    public function resourceLimits(string $name): ?array
+    {
+        $info = $this->inspect($name);
+
+        if ($info === null) {
+            return null;
+        }
+        if (isset($info[0])) {
+            $info = $info[0];
+        }
+
+        return [
+            'nanoCpus' => (int) ($info['HostConfig']['NanoCpus'] ?? 0),
+            'memory' => (int) ($info['HostConfig']['Memory'] ?? 0),
+        ];
     }
 
     /**

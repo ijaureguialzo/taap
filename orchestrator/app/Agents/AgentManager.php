@@ -141,6 +141,9 @@ class AgentManager
             'volumes' => $mounts,
             'env' => $this->containerEnv($agent),
             'restart' => $agent->auto_restart ? 'unless-stopped' : 'no',
+            // Límites de recursos (agent-resource-limits): null = sin límite.
+            'cpu' => $agent->cpu,
+            'memory' => $agent->memory,
             // Solo en tests de integracion: el adapter llama a la API del
             // agente por HTTP y phpunit corre en el HOST (fuera de la red
             // taap-internal de la VM): se publica 4096 en 127.0.0.1:0
@@ -304,7 +307,7 @@ class AgentManager
             // vive en el volumen y se reanuda con --session-id.
             if ($this->needsMountRecreate($agent)) {
                 $this->recreateContainer($agent, $this->specFor($agent, $this->config->render($agent)));
-                Log::info("Agente {$agent->id} recreado: cambiaron los mounts");
+                Log::info("Agente {$agent->id} recreado: cambiaron los mounts, la política de restart o los límites");
             } else {
                 $this->docker->restart($agent->container_name);
             }
@@ -326,8 +329,32 @@ class AgentManager
     }
 
     /**
+     * Convierte una cadena de memoria en bytes tal y como lo resuelve el
+     * CLI de Docker (unidades binarias: 1k = 1024, 1m = 1024², 1g = 1024³).
+     */
+    protected function memoryBytes(string $memory): int
+    {
+        if (preg_match('/^(\d+(?:\.\d+)?)([a-z]*)$/i', trim($memory), $m) !== 1) {
+            return 0;
+        }
+
+        $units = [
+            'b' => 1,
+            'k' => 1024, 'kb' => 1024, 'kib' => 1024,
+            'm' => 1024 * 1024, 'mb' => 1024 * 1024, 'mib' => 1024 * 1024,
+            'g' => 1024 * 1024 * 1024, 'gb' => 1024 * 1024 * 1024, 'gib' => 1024 * 1024 * 1024,
+            't' => 1024 * 1024 * 1024 * 1024, 'tb' => 1024 * 1024 * 1024 * 1024, 'tib' => 1024 * 1024 * 1024 * 1024,
+        ];
+        $unit = strtolower($m[2]);
+        $multiplier = $units[$unit] ?? 0;
+
+        return (int) round((float) $m[1] * $multiplier);
+    }
+
+    /**
      * ¿El contenedor actual tiene otros mounts que los de la config
-     * renderizada, o difiere su política de restart? (comparación; orden
+     * renderizada, difiere su política de restart, o difieren sus límites
+     * de recursos (CPU/memoria) respecto a la spec? (comparación; orden
      * ignorado). Publico para el dry-run del comando de reprovision (8.1).
      */
     public function needsMountRecreate(Agent $agent): bool
@@ -354,7 +381,30 @@ class AgentManager
         $expectedRestart = $agent->auto_restart ? 'unless-stopped' : 'no';
         $currentRestart = $this->docker->restartPolicy($agent->container_name);
 
-        return $currentRestart !== null && $currentRestart !== $expectedRestart;
+        // Política de restart: si no se puede inspeccionar, no recreamos.
+        if ($currentRestart !== null && $currentRestart !== $expectedRestart) {
+            return true;
+        }
+
+        // Límites de recursos: null = sin límite (Docker: 0 / 0 B). Si la
+        // inspección falla, no recreamos (degradación segura: el valor se
+        // mantiene en la DB; el próximo restart explícito decide).
+        $expectedCpu = $agent->cpu !== null ? (int) round($agent->cpu * 1e9) : 0;
+        $expectedMemory = $agent->memory !== null ? $this->memoryBytes($agent->memory) : 0;
+
+        $currentLimits = $this->docker->resourceLimits($agent->container_name);
+        if ($currentLimits === null) {
+            return false;
+        }
+
+        if (abs($currentLimits['nanoCpus'] - $expectedCpu) > 1_000_000) { // tolerancia de redondeo
+            return true;
+        }
+        if ($currentLimits['memory'] !== $expectedMemory) {
+            return true;
+        }
+
+        return false;
     }
 
     /** Clave comparable de una linea `-v host:dest[:modo]`. */
