@@ -35,6 +35,7 @@ class Agent extends Model
         'owner_id', 'name', 'slug', 'description', 'runtime', 'status', 'container_name',
         'container_id', 'ip', 'image', 'internet_enabled', 'auto_restart', 'model_id',
         'system_prompt', 'working_dir', 'config', 'allowed_sites', 'last_active_at', 'started_at',
+        'cpu', 'memory',
     ];
 
     protected function casts(): array
@@ -46,6 +47,8 @@ class Agent extends Model
             'auto_restart' => 'boolean',
             'config' => 'array',
             'allowed_sites' => 'array',
+            'cpu' => 'float',
+            'memory' => 'string',
             'last_active_at' => 'datetime',
             'started_at' => 'datetime',
         ];

@@ -70,6 +70,30 @@ class AgentSlugTest extends TestCase
         $this->assertSame('otra-cosa', Agent::resolveSlug('Otra cosa', $taken));
     }
 
+    public function test_agent_can_be_created_with_cpu_and_memory_limits(): void
+    {
+        $owner = $this->owner();
+
+        $agent = Agent::factory()->create([
+            'owner_id' => $owner->id,
+            'cpu' => 2.5,
+            'memory' => '1g',
+        ])->refresh();
+
+        $this->assertSame(2.5, $agent->cpu);
+        $this->assertSame('1g', $agent->memory);
+    }
+
+    public function test_agent_defaults_to_null_limits(): void
+    {
+        $owner = $this->owner();
+
+        $agent = Agent::factory()->create(['owner_id' => $owner->id])->refresh();
+
+        $this->assertNull($agent->cpu);
+        $this->assertNull($agent->memory);
+    }
+
     public function test_slug_is_unique_across_agents_in_database(): void
     {
         $ownerA = $this->owner();
