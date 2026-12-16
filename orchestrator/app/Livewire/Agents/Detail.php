@@ -281,9 +281,27 @@ class Detail extends Component
         }
         $capabilities['format'] = $capabilities['format'] === [] ? null : $capabilities['format'];
 
+        // Límites de recursos (agent-resource-limits 4.3): «CPU n · MEM X»
+        // (o «—» si el agente no tiene límites).
+        $agent = $this->agent;
+        if ($agent->cpu === null && $agent->memory === null) {
+            $limitsLabel = '—';
+        } else {
+            $parts = [];
+            if ($agent->cpu !== null) {
+                // (string) cast keeps the dot decimal mark («CPU 2.5»).
+                $parts[] = 'CPU '.(string) round((float) $agent->cpu, 2);
+            }
+            if ($agent->memory !== null) {
+                $parts[] = 'MEM '.$agent->memory;
+            }
+            $limitsLabel = implode(' · ', $parts);
+        }
+
         return view('livewire.agents.detail', [
             'status' => $status,
             'canManage' => $canManage,
+            'limitsLabel' => $limitsLabel,
             'grants' => $this->grants,
             'models' => $models,
             'windows' => $windows,

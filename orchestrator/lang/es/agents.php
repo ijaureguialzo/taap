@@ -114,4 +114,11 @@ return [
     'stop_selected' => 'Parar seleccionados',
     'restart_selected' => 'Reiniciar seleccionados',
     'bulk_result' => ':started aplicados, :skipped omitidos por cuota',
+    'limits' => 'Límites',
+    'limits_cpu' => 'CPU',
+    'limits_memory' => 'Memoria',
+    'limits_hint' => 'Opcional. CPU: 0–32 núcleos. Memoria: formato Docker (p. ej. 512m, 1g, 1024k).',
+    'limits_invalid_cpu' => 'CPU debe ser un número entre 0 y 32.',
+    'limits_invalid_memory' => 'Memoria debe tener formato Docker (p. ej. 512m, 1g, 1024k).',
+    'limits_saved' => 'Límites aplicados: el contenedor se recrea con los nuevos valores.',
 ];

@@ -92,6 +92,8 @@ class SettingsPageTest extends TestCase
         $this->assertStringContainsString('wire:model="internet_enabled"', $html);
         $this->assertStringContainsString('wire:model="allowed_sites_text"', $html);
         $this->assertStringContainsString('wire:model="auto_restart"', $html);
+        $this->assertStringContainsString('wire:model="cpu"', $html);
+        $this->assertStringContainsString('wire:model="memory"', $html);
         $this->assertStringContainsString('wire:click="saveConfig"', $html);
 
         // Carpetas del FS compartido (lista + picker + añadir)
@@ -159,6 +161,37 @@ class SettingsPageTest extends TestCase
         $this->assertSame(['example.com'], $this->agent->allowedSites());
 
         Queue::assertNotPushed(BridgeApplyConfig::class);
+    }
+
+    public function test_limits_save_stores_limits_and_dispatches_bridge_apply_config(): void
+    {
+        $this->settings()
+            ->set('cpu', '2.5')
+            ->set('memory', '1g')
+            ->call('saveConfig')
+            ->assertHasNoErrors();
+
+        $this->agent->refresh();
+        $this->assertSame(2.5, $this->agent->cpu);
+        $this->assertSame('1g', $this->agent->memory);
+
+        Queue::assertPushed(BridgeApplyConfig::class);
+    }
+
+    public function test_limits_validation_rejects_invalid_values(): void
+    {
+        $this->settings()
+            ->set('cpu', '99')
+            ->call('saveConfig')
+            ->assertHasErrors('cpu');
+
+        $this->settings()
+            ->set('memory', 'no es memoria')
+            ->call('saveConfig')
+            ->assertHasErrors('memory');
+
+        $this->assertNull($this->agent->refresh()->cpu);
+        $this->assertNull($this->agent->refresh()->memory);
     }
 
     public function test_delete_redirects_to_index_and_soft_deletes(): void

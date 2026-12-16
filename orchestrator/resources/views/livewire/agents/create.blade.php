@@ -106,6 +106,27 @@
                               placeholder="Eres un agente útil que…"></textarea>
                 </div>
 
+                <div class="border rounded p-3 mb-3">
+                    <label class="form-label"><x-icon name="gear" class="me-1" />{{ __('agents.limits') }}</label>
+                    <div class="row g-2 align-items-center">
+                        <div class="col-6">
+                            <label class="form-label small text-muted" for="limits-cpu">{{ __('agents.limits_cpu') }}</label>
+                            <input type="number" step="0.25" min="0" max="32" id="limits-cpu"
+                                   wire:model="cpu" class="form-control @error('cpu') is-invalid @enderror"
+                                   placeholder="2">
+                            @error('cpu')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small text-muted" for="limits-memory">{{ __('agents.limits_memory') }}</label>
+                            <input type="text" id="limits-memory" wire:model="memory"
+                                   class="form-control @error('memory') is-invalid @enderror"
+                                   placeholder="512m">
+                            @error('memory')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                    <small class="text-muted d-block mt-1">{{ __('agents.limits_hint') }}</small>
+                </div>
+
                 <div class="form-check form-switch mb-2">
                     <input class="form-check-input" type="checkbox" wire:model="internet_enabled" id="internet">
                     <label class="form-check-label" for="internet">{{ __('agents.internet') }}</label>

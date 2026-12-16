@@ -155,6 +155,25 @@ class DetailSimplePanelTest extends TestCase
         $this->assertStringNotContainsString('Añadir carpeta', $html);
     }
 
+    public function test_limits_row_shows_cpu_and_memory(): void
+    {
+        $this->agent->update(['cpu' => 2.5, 'memory' => '1g']);
+
+        $html = $this->detail(0)->html();
+
+        $this->assertStringContainsString('Límites', $html);
+        $this->assertStringContainsString('CPU 2.5', $html);
+        $this->assertStringContainsString('MEM 1g', $html);
+    }
+
+    public function test_limits_row_shows_dash_when_unset(): void
+    {
+        $html = $this->detail(0)->html();
+
+        $this->assertStringContainsString('Límites', $html);
+        $this->assertStringContainsString('—', $html);
+    }
+
     public function test_links_to_advanced_page(): void
     {
         $html = $this->detail(0)->html();

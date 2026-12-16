@@ -114,4 +114,11 @@ return [
     'stop_selected' => 'Stop selected',
     'restart_selected' => 'Restart selected',
     'bulk_result' => ':started applied, :skipped skipped by quota',
+    'limits' => 'Limits',
+    'limits_cpu' => 'CPU',
+    'limits_memory' => 'Memory',
+    'limits_hint' => 'Optional. CPU: 0–32 cores. Memory: Docker format (e.g. 512m, 1g, 1024k).',
+    'limits_invalid_cpu' => 'CPU must be a number between 0 and 32.',
+    'limits_invalid_memory' => 'Memory must use Docker format (e.g. 512m, 1g, 1024k).',
+    'limits_saved' => 'Limits applied: the container is recreated with the new values.',
 ];

@@ -34,6 +34,12 @@ class Create extends Component
 
     public bool $auto_restart = true;
 
+    /* Límites de recursos (agent-resource-limits 4.2) */
+
+    public string $cpu = '';
+
+    public string $memory = '';
+
     public string $system_prompt = '';
 
     /** Plantilla seleccionada en el picker (null = sin plantilla). */
@@ -127,6 +133,11 @@ class Create extends Component
                     $this->discarded_model_id = null;
                 }
 
+                // Límites: pre-rellenar desde la plantilla (modificables
+                // antes de crear; se aplican al provisionar).
+                $this->cpu = $template->cpu !== null ? (string) $template->cpu : '';
+                $this->memory = $template->memory ?? '';
+
                 $this->last_template_name = $template->name;
                 session()->flash('success', __('agents.template_applied', ['name' => $template->name]));
             }
@@ -159,6 +170,10 @@ class Create extends Component
                 }
             }],
             'system_prompt' => ['nullable', 'string', 'max:20000'],
+            'cpu' => ['nullable', 'numeric', 'min:0', 'max:32'],
+            'memory' => ['nullable', 'string', 'max:32', 'regex:/^\d+(\.\d+)?(b|k|kb|kib|m|mb|mib|g|gb|gib|t|tb)$/i'],
+        ], [
+            'memory.regex' => __('agents.limits_invalid_memory'),
         ]);
 
         $user = Auth::user();
@@ -175,6 +190,8 @@ class Create extends Component
                 'owner_id' => $user->id,
                 'status' => AgentStatus::Offline,
                 'image' => config('taap.runtimes.'.$this->runtime.'.image'),
+                'cpu' => $this->normalizedCpu($this->cpu),
+                'memory' => $this->memory === '' ? null : $this->memory,
             ]);
 
             $agent->save();
@@ -191,6 +208,16 @@ class Create extends Component
         }
 
         $this->redirectRoute('agents.show', $agent->refresh(), navigate: true);
+    }
+
+    /** Parsea un valor de CPU de formulario ('' → null). */
+    protected function normalizedCpu(string $value): ?float
+    {
+        if ($value === '') {
+            return null;
+        }
+
+        return round((float) $value, 2);
     }
 
     public function render(): View

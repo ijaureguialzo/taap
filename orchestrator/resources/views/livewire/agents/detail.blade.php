@@ -73,6 +73,7 @@
                         <tr><td class="text-muted">{{ __('agents.container') }}</td><td class="text-truncate" style="max-width: 220px">{{ $agent->container_name ?? '—' }}</td></tr>
                         <tr><td class="text-muted">{{ __('agents.ip') }}</td><td>{{ $agent->ip ?? '—' }}</td></tr>
                         <tr><td class="text-muted">{{ __('agents.owner') }}</td><td>{{ $agent->owner?->name }}</td></tr>
+                        <tr><td class="text-muted">{{ __('agents.limits') }}</td><td>{{ $limitsLabel }}</td></tr>
                         <tr><td class="text-muted">{{ __('agents.internet') }}</td><td>{{ $agent->internet_enabled ? 'sí' : 'no' }}</td></tr>
                     </table>
                 </div>

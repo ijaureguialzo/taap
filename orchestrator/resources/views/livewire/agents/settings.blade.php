@@ -45,9 +45,29 @@
                     <small class="text-danger d-block">{{ $message }}</small>
                 @enderror
             </div>
-            <div class="form-check form-switch mb-3">
+            <div class="form-check form-switch mb-2">
                 <input class="form-check-input" type="checkbox" wire:model="auto_restart" id="d-restart">
                 <label class="form-check-label small" for="d-restart">{{ __('agents.auto_restart') }}</label>
+            </div>
+            <div class="border rounded p-2 mb-3">
+                <label class="form-label small fw-semibold"><x-icon name="gear" class="me-1" />{{ __('agents.limits') }}</label>
+                <div class="row g-2 align-items-center">
+                    <div class="col-6">
+                        <label class="form-label small text-muted" for="d-cpu">{{ __('agents.limits_cpu') }}</label>
+                        <input type="number" step="0.25" min="0" max="32" id="d-cpu"
+                               wire:model="cpu" class="form-control form-control-sm @error('cpu') is-invalid @enderror"
+                               placeholder="2">
+                        @error('cpu')<small class="text-danger d-block">{{ $message }}</small>@enderror
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small text-muted" for="d-memory">{{ __('agents.limits_memory') }}</label>
+                        <input type="text" id="d-memory" wire:model="memory"
+                               class="form-control form-control-sm @error('memory') is-invalid @enderror"
+                               placeholder="512m">
+                        @error('memory')<small class="text-danger d-block">{{ $message }}</small>@enderror
+                    </div>
+                </div>
+                <small class="text-muted d-block mt-1">{{ __('agents.limits_hint') }}</small>
             </div>
             <button class="btn btn-primary btn-sm" wire:click="saveConfig"><x-icon name="check-lg" class="me-1" />{{ __('actions.save') }}</button>
         </div>

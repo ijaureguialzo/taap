@@ -34,6 +34,12 @@ class Settings extends Component
 
     public ?int $model_id = null;
 
+    /* Límites de recursos (agent-resource-limits 4.1) */
+
+    public string $cpu = '';
+
+    public string $memory = '';
+
     /* Memoria (agent-memory-and-communication 2.1) */
 
     public string $memoriaBusqueda = '';
@@ -72,6 +78,8 @@ class Settings extends Component
         $this->allowed_sites_text = implode("\n", $agent->allowedSites());
         $this->auto_restart = $agent->auto_restart;
         $this->model_id = $agent->model_id;
+        $this->cpu = $agent->cpu !== null ? (string) $agent->cpu : '';
+        $this->memory = $agent->memory ?? '';
         $this->fsRefreshBrowse();
     }
 
@@ -80,6 +88,10 @@ class Settings extends Component
         $this->validate([
             'system_prompt' => ['nullable', 'string', 'max:20000'],
             'model_id' => ['nullable', 'exists:models,id'],
+            'cpu' => ['nullable', 'numeric', 'min:0', 'max:32'],
+            'memory' => ['nullable', 'string', 'max:32', 'regex:/^\d+(\.\d+)?(b|k|kb|kib|m|mb|mib|g|gb|gib|t|tb)$/i'],
+        ], [
+            'memory.regex' => __('agents.limits_invalid_memory'),
         ]);
 
         if (! empty($this->model_id)) {
@@ -102,12 +114,20 @@ class Settings extends Component
         $newSites = $sitesResult['sites'];
         $oldSites = $this->agent->allowedSites();
 
+        // Límites de recursos (agent-resource-limits): spec inmutable post-create.
+        // Se aplican igual que auto_restart, vía BridgeApplyConfig → applyConfig →
+        // restart() → needsMountRecreate (recreación con los nuevos límites).
+        $limitsChanged = $this->normalizedCpu($this->cpu) !== $this->normalizedCpu($this->agent->cpu)
+            || $this->memory !== ($this->agent->memory ?? '');
+
         // Cambio que afecta a la config renderizada o al spec del contenedor
-        // (modelo, prompt, auto_restart): el agente se aplica vía BridgeApplyConfig.
-        // internet_enabled/allowed_sites/working_dir no reinician (EgressSync).
+        // (modelo, prompt, auto_restart, límites): el agente se aplica vía
+        // BridgeApplyConfig. internet_enabled/allowed_sites/working_dir no
+        // reinician (EgressSync).
         $configChanged = $this->agent->system_prompt !== ($this->system_prompt ?: null)
             || $this->agent->model_id !== ($this->model_id ?? null)
-            || $this->agent->auto_restart !== $this->auto_restart;
+            || $this->agent->auto_restart !== $this->auto_restart
+            || $limitsChanged;
 
         $sitesChanged = $oldSites !== $newSites;
         $user = Auth::user();
@@ -116,6 +136,8 @@ class Settings extends Component
             $agent = $this->agent;
             $agent->system_prompt = $this->system_prompt ?: null;
             $agent->auto_restart = $this->auto_restart;
+            $agent->cpu = $this->normalizedCpu($this->cpu);
+            $agent->memory = $this->memory === '' ? null : $this->memory;
             if (($this->model_id ?? 0) > 0) {
                 $agent->model_id = $this->model_id;
             }
@@ -132,8 +154,9 @@ class Settings extends Component
             }
         });
 
-        // Model/prompt changed: the agent applies it without losing the
-        // session (Pi/Hermes restart + resume; Claude on the next turn).
+        // Model/prompt/limits changed: the agent applies it without losing
+        // the session (Pi/Hermes/Codex/OpenCode restart + resume; Claude on
+        // the next turn).
         if ($configChanged) {
             BridgeApplyConfig::dispatch($this->agent->id);
         }
@@ -142,6 +165,16 @@ class Settings extends Component
         app(EgressSync::class)->sync();
 
         session()->flash('success', __('actions.save'));
+    }
+
+    /** Parsea un valor de CPU ('' / null → null; float con tolerancia). */
+    protected function normalizedCpu(mixed $value): ?float
+    {
+        if ($value === '' || $value === null) {
+            return null;
+        }
+
+        return round((float) $value, 2);
     }
 
     public function delete(): void

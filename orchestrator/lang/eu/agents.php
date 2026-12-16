@@ -107,4 +107,11 @@ return [
     'grants_revoke_confirm' => 'Kendu hau grant-a? Komando ondorengo erabileran dialog bat eskatuko du.',
     'grants_revoked' => 'Grant kenduta.',
     'fs_readonly_hint' => 'Irakurketa soilik (editatu ezaugarria konfigurazioan)',
+    'limits' => 'Gehienezkoak',
+    'limits_cpu' => 'CPU',
+    'limits_memory' => 'Memoria',
+    'limits_hint' => 'Aukeratia. CPU: 0–32 nukleoak. Memoria: Docker formatua (adib. 512m, 1g, 1024k).',
+    'limits_invalid_cpu' => 'CPU zenbaki bat izan behar du 0 eta 32 artean.',
+    'limits_invalid_memory' => 'Memoria Docker formatuan izan behar du (adib. 512m, 1g, 1024k).',
+    'limits_saved' => 'Gehienezkoak aplikatuak: edukiontzi berria gordeta da.',
 ];

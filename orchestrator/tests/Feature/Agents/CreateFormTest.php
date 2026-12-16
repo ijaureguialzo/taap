@@ -90,6 +90,27 @@ class CreateFormTest extends TestCase
         $this->assertStringNotContainsString('modelo-anthropic', $html);
     }
 
+    public function test_form_includes_optional_limit_inputs_with_hint(): void
+    {
+        $html = Livewire::test(Create::class)->html();
+
+        $this->assertStringContainsString('wire:model="cpu"', $html);
+        $this->assertStringContainsString('wire:model="memory"', $html);
+        $this->assertStringContainsString('Opcional. CPU', $html);
+    }
+
+    public function test_submit_rejects_invalid_limits_before_creating(): void
+    {
+        Livewire::test(Create::class, [
+            'name' => 'malo-cpu',
+            'runtime' => 'pi',
+            'model_id' => null,
+            'cpu' => '99',
+        ])->call('submit')->assertHasErrors('cpu');
+
+        $this->assertDatabaseMissing('agents', ['name' => 'malo-cpu']);
+    }
+
     public function test_submit_rejects_incompatible_model_format(): void
     {
         $anthropic = $this->provider('anthropic', 'prov-anthropic');
