@@ -482,10 +482,21 @@ function onNodeDragStop() {
     schedulePersist();
 }
 
+function syncComputedPosition(nodes) {
+    // @vue-flow/core re-parses these mirrored nodes on every change and renders
+    // from `computedPosition`. Keep it in sync with `position` so a node dragged to
+    // a new spot does not snap back to its previous render position.
+    for (const n of nodes) {
+        if (!n || !n.position) continue;
+        n.computedPosition = { ...(n.computedPosition ?? {}), x: n.position.x, y: n.position.y };
+    }
+    return nodes;
+}
+
 function onNodesChange(changes) {
     // applyNodeChanges muta en sitio; copiamos para propagar al store.
     const next = applyNodeChanges(changes, fullNodes.value.map((n) => ({ ...n, position: { ...n.position }, data: { ...n.data } })));
-    fullNodes.value = next;
+    fullNodes.value = syncComputedPosition(next);
 }
 
 function onEdgesChange(changes) {
