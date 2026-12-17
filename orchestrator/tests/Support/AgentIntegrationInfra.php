@@ -4,12 +4,15 @@ namespace Tests\Support;
 
 use App\Agents\AgentEvent;
 use App\Agents\AgentManager;
+use App\Agents\AgentRuntimeAdapter;
 use App\Agents\EventSink;
+use App\Agents\RuntimeAdapters;
 use App\Enums\AgentStatus;
 use App\Models\Agent;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Models\User;
+use App\Support\DockerClient;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -125,7 +128,7 @@ trait AgentIntegrationInfra
                 }
             });
             if ($this->agent !== null) {
-                app(\App\Agents\RuntimeAdapters::class)->for($this->agent->refresh())->detach($this->agent->refresh());
+                app(RuntimeAdapters::class)->for($this->agent->refresh())->detach($this->agent->refresh());
             }
         } catch (\Throwable) {
             // sin agente (el test puede fallar antes)
@@ -261,7 +264,7 @@ trait AgentIntegrationInfra
      * falta + drain + dispatch al sink + probe si esta starting).
      */
     protected function pump(
-        \App\Agents\AgentRuntimeAdapter $adapter,
+        AgentRuntimeAdapter $adapter,
         Agent $agent,
         \Closure $until,
         int $timeout = 120,
@@ -273,7 +276,7 @@ trait AgentIntegrationInfra
 
         while (microtime(true) < $deadline) {
             if (! $adapter->isAttached($agent)) {
-                $state = app(\App\Support\DockerClient::class)->status($agent->container_name ?? '');
+                $state = app(DockerClient::class)->status($agent->container_name ?? '');
                 if ($state === 'running') {
                     $adapter->attach($agent);
                 }

@@ -3,11 +3,12 @@
 namespace Tests\Feature;
 
 use App\Agents\AgentManager;
-use App\Models\Agent;
-use App\Models\User;
-use App\Services\AuditLogger;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Livewire\Users\Index;
 use App\Models\AuditLog;
+use App\Models\McpServer;
+use App\Models\ModelProvider;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -37,7 +38,7 @@ class AuditTest extends TestCase
 
     public function test_create_user_writes_audit_entry(): void
     {
-        Livewire::test(\App\Livewire\Users\Index::class)
+        Livewire::test(Index::class)
             ->call('startCreate')
             ->set('create_name', 'Apuntado')
             ->set('create_email', 'apuntado@taap.test')
@@ -61,7 +62,7 @@ class AuditTest extends TestCase
     {
         $target = User::factory()->create(['email' => 'disable-target@taap.test']);
 
-        Livewire::test(\App\Livewire\Users\Index::class)
+        Livewire::test(Index::class)
             ->call('startEdit', $target->id)
             ->set('active', false)
             ->call('save')
@@ -79,7 +80,7 @@ class AuditTest extends TestCase
     {
         $target = User::factory()->create(['email' => 'delete-target@taap.test']);
 
-        Livewire::test(\App\Livewire\Users\Index::class)
+        Livewire::test(Index::class)
             ->call('delete', $target->id)
             ->assertHasNoErrors();
 
@@ -96,7 +97,7 @@ class AuditTest extends TestCase
     {
         $target = User::factory()->create(['email' => 'reset-target@taap.test']);
 
-        Livewire::test(\App\Livewire\Users\Index::class)
+        Livewire::test(Index::class)
             ->call('startEdit', $target->id)
             ->set('reset_password', 'password123')
             ->set('reset_password_confirmation', 'password123')
@@ -122,7 +123,7 @@ class AuditTest extends TestCase
             'api_key' => 'sk-test',
         ])->assertCreated();
 
-        $provider = \App\Models\ModelProvider::where('name', 'Prov Audit')->first();
+        $provider = ModelProvider::where('name', 'Prov Audit')->first();
 
         $this->assertDatabaseHas('audit_log', [
             'actor_id' => $this->admin->id,
@@ -156,7 +157,7 @@ class AuditTest extends TestCase
             'url' => 'https://mcp.example.com/mcp',
         ])->assertCreated();
 
-        $server = \App\Models\McpServer::where('name', 'mcp-audit')->first();
+        $server = McpServer::where('name', 'mcp-audit')->first();
 
         $this->assertDatabaseHas('audit_log', [
             'actor_id' => $this->admin->id,
@@ -196,7 +197,7 @@ class AuditTest extends TestCase
 
     public function test_audit_entries_are_immutable(): void
     {
-        $entry = \App\Models\AuditLog::create([
+        $entry = AuditLog::create([
             'actor_id' => $this->admin->id,
             'action' => 'user.updated',
             'target_type' => 'user',

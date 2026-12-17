@@ -23,7 +23,9 @@ class AgentSlugApiTest extends TestCase
     use RefreshDatabase;
 
     protected User $userA;
+
     protected User $userB;
+
     protected Model $model;
 
     protected function setUp(): void

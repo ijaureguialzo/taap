@@ -4,7 +4,6 @@ namespace Tests\Feature\Api;
 
 use App\Models\Agent;
 use App\Models\User;
-use App\Services\AgentLogs;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

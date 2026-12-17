@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\TestCase;
 
 /**
@@ -158,7 +159,7 @@ class ActionsTest extends TestCase
      * subida temporal de Livewire (en KB). Proceso separado: el env se
      * lee al cargar la config.
      */
-    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[RunInSeparateProcess]
     public function test_upload_limit_is_coherent_across_layers(): void
     {
         putenv('TAAP_FS_UPLOAD_MAX_SIZE=10485760'); // 10 MB

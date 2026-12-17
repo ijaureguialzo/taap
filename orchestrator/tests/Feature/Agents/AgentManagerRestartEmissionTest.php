@@ -2,17 +2,15 @@
 
 namespace Tests\Feature\Agents;
 
-use App\Agents\AgentEvent;
 use App\Agents\AgentManager;
 use App\Agents\ConfigRenderer;
-use App\Agents\EventSink;
 use App\Enums\AgentStatus;
 use App\Models\Agent;
 use App\Models\AgentEventRow;
 use App\Models\User;
 use App\Support\DockerClient;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
@@ -100,7 +98,11 @@ class AgentManagerRestartEmissionTest extends TestCase
         $docker->method('mounts')->willReturn([]);
         $docker->method('restart')->willReturnCallback(fn () => $this->fail('no debe hacer docker restart: el set de mounts cambió'));
         $docker->method('createContainer')->willReturnCallback(
-            function () use (&$calls) { $calls['create']++; return 'cid-recreated'; },
+            function () use (&$calls) {
+                $calls['create']++;
+
+                return 'cid-recreated';
+            },
         );
         $docker->method('start');
         $docker->method('stop');

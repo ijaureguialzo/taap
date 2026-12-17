@@ -687,6 +687,7 @@ class CodexAdapter extends StdioRpcAdapter
             $entry = json_decode($line, true);
             if (! is_array($entry) || ($entry['kind'] ?? '') !== 'turn') {
                 Log::debug(static::class.': linea extraña en la cola de turnos: '.substr($line, 0, 120));
+
                 continue;
             }
             $content = (string) ($entry['content'] ?? '');

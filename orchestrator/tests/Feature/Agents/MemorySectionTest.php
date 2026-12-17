@@ -3,8 +3,8 @@
 namespace Tests\Feature\Agents;
 
 use App\Agents\AgentManager;
+use App\Livewire\Agents\Settings;
 use App\Models\Agent;
-use App\Models\AgentMemory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -68,7 +68,7 @@ class MemorySectionTest extends TestCase
     {
         $this->actingAs($this->user);
 
-        $component = Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $this->agent]);
+        $component = Livewire::test(Settings::class, ['agent' => $this->agent]);
 
         $component->set('memoriaNueva', 'recuerdo nuevo')
             ->call('crearMemoria')
@@ -96,7 +96,7 @@ class MemorySectionTest extends TestCase
         $this->actingAs($admin);
         $memory = $this->agent->memories()->create(['created_by' => 'user', 'body' => 'del propietario']);
 
-        $component = Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $this->agent]);
+        $component = Livewire::test(Settings::class, ['agent' => $this->agent]);
         $component->call('abrirEdicionMemoria', $memory->id)
             ->set('memoriaEditBody', 'editado por admin')
             ->call('guardarEdicionMemoria');
@@ -113,7 +113,7 @@ class MemorySectionTest extends TestCase
         $this->agent->memories()->create(['created_by' => 'user', 'body' => 'comprar leche']);
         $this->agent->memories()->create(['created_by' => 'user', 'body' => 'programar reunión']);
 
-        $component = Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $this->agent])
+        $component = Livewire::test(Settings::class, ['agent' => $this->agent])
             ->set('memoriaBusqueda', 'leche');
 
         $this->assertStringContainsString('comprar leche', $component->html());

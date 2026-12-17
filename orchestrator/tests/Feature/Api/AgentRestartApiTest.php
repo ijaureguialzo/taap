@@ -21,6 +21,7 @@ class AgentRestartApiTest extends TestCase
     use RefreshDatabase;
 
     protected User $user;
+
     protected Agent $agent;
 
     protected function setUp(): void

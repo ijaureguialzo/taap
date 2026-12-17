@@ -1,7 +1,7 @@
 <?php
 
-use App\Http\Controllers\Api\AgentController;
 use App\Http\Controllers\Api\AgentApprovalGrantController;
+use App\Http\Controllers\Api\AgentController;
 use App\Http\Controllers\Api\AgentLogController;
 use App\Http\Controllers\Api\AuditController;
 use App\Http\Controllers\Api\AuthController;

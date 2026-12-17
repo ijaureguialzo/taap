@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Agents\AgentEvent;
+use App\Agents\AgentRuntimeAdapter;
 use App\Agents\ClaudeAdapter;
 use App\Agents\CodexAdapter;
 use App\Agents\EventSink;
@@ -112,7 +113,7 @@ class ReasoningParityTest extends TestCase
         return $docker;
     }
 
-    protected function pump(\App\Agents\AgentRuntimeAdapter $adapter, Agent $agent): array
+    protected function pump(AgentRuntimeAdapter $adapter, Agent $agent): array
     {
         $events = $adapter->drain($agent);
         foreach ($events as $event) {
@@ -296,10 +297,10 @@ class ReasoningParityTest extends TestCase
         ], JSON_UNESCAPED_UNICODE)."\n\n";
 
         $sse = $chunk(['role' => 'assistant'], null)
-            . $chunk(['reasoning_content' => 'Razonando en el turno: debo verificar antes. '], null)
-            . $chunk(['content' => 'Verificado. Todo ok.'], null)
-            . $chunk(new \stdClass, 'stop')
-            . "data: [DONE]\n\n";
+            .$chunk(['reasoning_content' => 'Razonando en el turno: debo verificar antes. '], null)
+            .$chunk(['content' => 'Verificado. Todo ok.'], null)
+            .$chunk(new \stdClass, 'stop')
+            ."data: [DONE]\n\n";
 
         Http::fake(fn (Request $request) => Http::response($sse, 200, ['Content-Type' => 'text/event-stream']));
 

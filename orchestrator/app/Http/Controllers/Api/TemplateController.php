@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AgentTemplate;
-use App\Models\Model;
-use App\Models\McpServer;
 use App\Support\TemplateValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;

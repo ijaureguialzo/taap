@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Usage\Index;
 use App\Models\Agent;
 use App\Models\ModelProvider;
 use App\Models\ModelUsage;
@@ -31,7 +32,7 @@ class UsageTest extends TestCase
 
     public function test_admin_sees_usage_page(): void
     {
-        Livewire::test(\App\Livewire\Usage\Index::class)
+        Livewire::test(Index::class)
             ->assertOk()
             ->assertSee('Agente Pagina');
     }

@@ -17,11 +17,11 @@ final class AllocateIpTest extends TestCase
      * DockerClient sin binario: `run()` simulado (subnet + contenedores
      * apegados a la red).
      *
-     * @param list<string> $attached
+     * @param  list<string>  $attached
      */
     protected function docker(array $attached): DockerClient
     {
-        return new class ($attached) extends DockerClient
+        return new class($attached) extends DockerClient
         {
             public function __construct(
                 private array $attached,

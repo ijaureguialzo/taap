@@ -6,6 +6,7 @@ use App\Livewire\Profile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class ProfileTwoFactorTest extends TestCase
@@ -123,7 +124,7 @@ class ProfileTwoFactorTest extends TestCase
     private function validTotpCode(User $user): string
     {
         $secret = decrypt($user->two_factor_secret);
-        $google2fa = app(\PragmaRX\Google2FA\Google2FA::class);
+        $google2fa = app(Google2FA::class);
 
         return $google2fa->getCurrentOtp($secret);
     }

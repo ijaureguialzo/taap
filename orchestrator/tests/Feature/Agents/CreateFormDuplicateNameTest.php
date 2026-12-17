@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Agents;
 
-use App\Enums\AgentRuntime;
 use App\Livewire\Agents\Create;
 use App\Models\Agent;
 use App\Models\Model;
@@ -22,6 +21,7 @@ class CreateFormDuplicateNameTest extends TestCase
     use RefreshDatabase;
 
     protected User $user;
+
     protected Model $model;
 
     protected function setUp(): void

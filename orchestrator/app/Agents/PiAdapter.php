@@ -233,7 +233,7 @@ class PiAdapter extends StdioRpcAdapter
      * Bloques de razonamiento del mensaje final (ThinkingContent de
      * message-types.md: {type:"thinking", thinking, thinkingSignature?}).
      *
-     * @param array<string, mixed> $message
+     * @param  array<string, mixed>  $message
      */
     protected function assistantThinking(array $message): string
     {

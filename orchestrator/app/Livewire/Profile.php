@@ -4,14 +4,14 @@ namespace App\Livewire;
 
 use App\Support\UserLifecycle;
 use Illuminate\Contracts\View\View;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
-use Livewire\Component;
 use Laravel\Passkeys\Actions\DeletePasskey;
+use Livewire\Component;
 
 class Profile extends Component
 {

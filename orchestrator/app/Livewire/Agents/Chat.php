@@ -5,9 +5,11 @@ namespace App\Livewire\Agents;
 use App\Agents\ChatService;
 use App\Enums\AgentStatus;
 use App\Models\Agent;
-use App\Services\ChatSearch;
+use App\Models\AgentConnection;
 use App\Models\AgentEventRow;
 use App\Models\ChatMessage;
+use App\Services\ChannelService;
+use App\Services\ChatSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
@@ -208,9 +210,9 @@ class Chat extends Component
                 ];
                 break;
 
-            // El tipo normalizado es `tool.result` (AgentEvent::toolResult);
-            // el listener anterior escuchaba `tool.end` (inexistente) y el
-            // indicador de herramienta vivia para siempre.
+                // El tipo normalizado es `tool.result` (AgentEvent::toolResult);
+                // el listener anterior escuchaba `tool.end` (inexistente) y el
+                // indicador de herramienta vivia para siempre.
             case 'tool.result':
                 $this->activity = null;
                 break;
@@ -361,7 +363,7 @@ class Chat extends Component
             ->all();
         $senderNames = $senderIds === []
             ? []
-            : \App\Models\Agent::whereIn('id', $senderIds)->pluck('name', 'id')->all();
+            : Agent::whereIn('id', $senderIds)->pluck('name', 'id')->all();
 
         return $messages->map(function (array $m) use ($senderNames) {
             if (($m['meta']['kind'] ?? null) === 'channel') {
@@ -483,7 +485,7 @@ class Chat extends Component
         }
 
         try {
-            app(\App\Services\ChannelService::class)->send($this->agent, $recipient, $body);
+            app(ChannelService::class)->send($this->agent, $recipient, $body);
         } catch (\RuntimeException $e) {
             $this->channelError = $e->getMessage();
 
@@ -503,9 +505,9 @@ class Chat extends Component
      */
     protected function otherAgents()
     {
-        $peerIds = \App\Models\AgentConnection::forAgent($this->agent)
+        $peerIds = AgentConnection::forAgent($this->agent)
             ->get()
-            ->map(fn (\App\Models\AgentConnection $connection) => $connection->agent_id === $this->agent->id
+            ->map(fn (AgentConnection $connection) => $connection->agent_id === $this->agent->id
                 ? $connection->peer_agent_id
                 : $connection->agent_id)
             ->all();

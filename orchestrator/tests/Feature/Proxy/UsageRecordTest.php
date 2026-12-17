@@ -6,7 +6,6 @@ use App\Models\Agent;
 use App\Models\AgentToken;
 use App\Models\Model;
 use App\Models\ModelProvider;
-use App\Models\ModelUsage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;

@@ -8,6 +8,9 @@ use App\Models\User;
 use App\Support\UserLifecycle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\PersonalAccessToken;
+use PHPUnit\Framework\MockObject\MockObject;
 use Tests\TestCase;
 
 class UserLifecycleTest extends TestCase
@@ -26,7 +29,7 @@ class UserLifecycleTest extends TestCase
         $this->lifecycle = app(UserLifecycle::class);
     }
 
-    protected ?\PHPUnit\Framework\MockObject\MockObject $mockManager = null;
+    protected ?MockObject $mockManager = null;
 
     protected function makeUser(array $attrs = []): User
     {
@@ -89,7 +92,7 @@ class UserLifecycleTest extends TestCase
         $this->assertNotNull($this->freshToken($user, $tokenId));
     }
 
-    protected function freshToken(User $user, ?int $id): ?\Laravel\Sanctum\PersonalAccessToken
+    protected function freshToken(User $user, ?int $id): ?PersonalAccessToken
     {
         return $id === null ? null : $user->tokens()->find($id);
     }
@@ -132,7 +135,7 @@ class UserLifecycleTest extends TestCase
         $this->assertSame('sess-1', $this->sessionIds($user)[0] ?? null);
         $this->assertSame($tokenId, $user->tokens()->first()?->id);
 
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('nueva-clave-segura-123', $user->fresh()->password));
+        $this->assertTrue(Hash::check('nueva-clave-segura-123', $user->fresh()->password));
     }
 
     public function test_delete_user_stops_agents_revokes_access_and_deletes(): void

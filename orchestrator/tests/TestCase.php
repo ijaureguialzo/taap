@@ -35,7 +35,7 @@ abstract class TestCase extends BaseTestCase
         // Ojo: BroadcastManager::extend() REBINA el callback a $this (el
         // manager), asi que dentro del closure `$this` NO es el test: se
         // captura la instancia en una variable local y el closure la devuelve.
-        $this->broadcaster = new RecordingBroadcaster();
+        $this->broadcaster = new RecordingBroadcaster;
         config([
             'broadcasting.default' => 'recording',
             'broadcasting.connections.recording' => ['driver' => 'recording'],

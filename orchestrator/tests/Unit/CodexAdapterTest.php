@@ -6,6 +6,7 @@ use App\Agents\AgentEvent;
 use App\Agents\CodexAdapter;
 use App\Agents\EventSink;
 use App\Models\Agent;
+use App\Models\ChatMessage;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Models\User;
@@ -40,8 +41,10 @@ class CodexAdapterTest extends TestCase
         $this->dir = sys_get_temp_dir().'/taap-codex-'.uniqid();
         mkdir($this->dir.'/rpc', 0777, true);
         $this->sink = new EventSink;
-        $this->realDocker = new class ($this->dir.'/rpc') extends DockerClient {
-            public function __construct(private string $d) {
+        $this->realDocker = new class($this->dir.'/rpc') extends DockerClient
+        {
+            public function __construct(private string $d)
+            {
                 parent::__construct('docker-fake');
             }
 
@@ -596,7 +599,7 @@ class CodexAdapterTest extends TestCase
         $this->assertNotContains('run.end', $types);
 
         // 4) El sink asento el final con su razonamiento en la meta
-        $row = \App\Models\ChatMessage::where('agent_id', $agent->id)->latest('id')->first();
+        $row = ChatMessage::where('agent_id', $agent->id)->latest('id')->first();
         $this->assertNotNull($row);
         $this->assertSame('Sandbox hiccup — retrying the listing.', $row->content);
         $this->assertSame($final->payload['thinking'], $row->meta['thinking'] ?? null);

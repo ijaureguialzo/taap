@@ -3,9 +3,8 @@
 namespace Tests\Feature\Agents;
 
 use App\Agents\AgentManager;
+use App\Livewire\Agents\Settings;
 use App\Models\Agent;
-use App\Models\AgentChannelMessage;
-use App\Models\AgentMemory;
 use App\Models\AgentToken;
 use App\Models\User;
 use App\Models\UserMemoryRoom;
@@ -41,7 +40,7 @@ class MemoryShareTest extends TestCase
 
         $this->actingAs($owner);
 
-        Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $agent])
+        Livewire::test(Settings::class, ['agent' => $agent])
             ->call('compartirMemoria')
             ->assertHasNoErrors();
 
@@ -59,7 +58,7 @@ class MemoryShareTest extends TestCase
         $agent->memories()->create(['created_by' => 'user', 'body' => 'borrable']);
 
         $this->actingAs($owner);
-        $component = Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $agent]);
+        $component = Livewire::test(Settings::class, ['agent' => $agent]);
         $component->call('compartirMemoria');
         $this->assertSame(1, UserMemoryRoom::where('entry_agent_id', $agent->id)->count());
 
@@ -80,7 +79,7 @@ class MemoryShareTest extends TestCase
         UserMemoryRoom::factory()->create(['user_id' => $owner->id, 'entry_agent_id' => $agentB->id, 'entry_body' => 'recuerdo de B compartido']);
 
         $this->actingAs($owner);
-        Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $agentA])
+        Livewire::test(Settings::class, ['agent' => $agentA])
             ->call('compartirMemoria');
 
         $rowsB = UserMemoryRoom::where('entry_agent_id', $agentB->id)->get();
@@ -100,7 +99,7 @@ class MemoryShareTest extends TestCase
         $agent->memories()->create(['created_by' => 'user', 'body' => 'recuerdo']);
 
         $this->actingAs($owner);
-        Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $agent])
+        Livewire::test(Settings::class, ['agent' => $agent])
             ->call('compartirMemoria');
 
         $roomsBefore = UserMemoryRoom::where('user_id', $owner->id)->count();

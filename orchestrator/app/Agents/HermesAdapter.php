@@ -257,6 +257,7 @@ class HermesAdapter implements AgentRuntimeAdapter
                 } elseif ($status !== 'running') {
                     $this->sink->dispatch($agent, AgentEvent::toolResult($runId, $tool, $status === 'completed', $label));
                 }
+
                 continue;
             }
 

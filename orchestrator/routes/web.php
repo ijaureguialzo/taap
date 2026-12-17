@@ -3,9 +3,9 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Livewire\Agents;
-use App\Livewire\Graph;
 use App\Livewire\Audit;
 use App\Livewire\Files;
+use App\Livewire\Graph;
 use App\Livewire\Health;
 use App\Livewire\KnowledgeBases;
 use App\Livewire\Mcp;

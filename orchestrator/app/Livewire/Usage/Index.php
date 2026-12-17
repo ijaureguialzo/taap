@@ -3,7 +3,6 @@
 namespace App\Livewire\Usage;
 
 use App\Models\Agent;
-use App\Models\ModelProvider;
 use App\Models\ModelUsage;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;

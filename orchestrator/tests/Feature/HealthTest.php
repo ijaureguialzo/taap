@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Health\Index;
 use App\Models\Agent;
 use App\Models\AgentEventRow;
 use App\Models\ModelProvider;
@@ -30,7 +31,7 @@ class HealthTest extends TestCase
 
     public function test_admin_sees_health_page(): void
     {
-        Livewire::test(\App\Livewire\Health\Index::class)
+        Livewire::test(Index::class)
             ->assertOk()
             ->assertSee('Agente Roto')
             ->assertSee('Healthy');

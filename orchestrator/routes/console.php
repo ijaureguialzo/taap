@@ -2,6 +2,7 @@
 
 use App\Agents\AgentManager;
 use App\Agents\EgressSync;
+use App\Jobs\TaapMemoryCurate;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -26,7 +27,7 @@ Schedule::call(fn () => app(EgressSync::class)->sync())
 /* Curador entre turnos (agent-memory-and-communication D4): sintetiza la
    memoria entre turno y turno de los agentes en reposo. Cadencia
    configurable por despliegue (TAAP_MEMORY_CURATE_INTERVAL_MINUTES). */
-Schedule::job(new \App\Jobs\TaapMemoryCurate())
+Schedule::job(new TaapMemoryCurate)
     ->cron('*/'.max(1, (int) config('taap.memory.curate_interval_minutes', 15)).' * * * *')
     ->withoutOverlapping()
     ->onOneServer();

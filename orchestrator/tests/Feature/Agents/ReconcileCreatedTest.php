@@ -5,8 +5,8 @@ namespace Tests\Feature\Agents;
 use App\Agents\AgentManager;
 use App\Enums\AgentStatus;
 use App\Models\Agent;
-use App\Support\DockerClient;
 use App\Models\User;
+use App\Support\DockerClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -27,7 +27,7 @@ class ReconcileCreatedTest extends TestCase
      */
     protected function docker(array $rows): DockerClient
     {
-        return new class ($rows) extends DockerClient
+        return new class($rows) extends DockerClient
         {
             public array $started = [];
 
@@ -47,9 +47,7 @@ class ReconcileCreatedTest extends TestCase
                 $this->started[] = $name;
             }
 
-            public function stop(string $name, int $timeout = 10): void
-            {
-            }
+            public function stop(string $name, int $timeout = 10): void {}
 
             public function status(string $name): ?string
             {

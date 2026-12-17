@@ -27,9 +27,9 @@ final class ContrastTokenTest extends TestCase
         return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
     }
 
-    public function test_allDeclaredTextSurfacePairsReachWcagAa(): void
+    public function test_all_declared_text_surface_pairs_reach_wcag_aa(): void
     {
-        $css = file_get_contents(__DIR__ . '/../../resources/css/app.css');
+        $css = file_get_contents(__DIR__.'/../../resources/css/app.css');
         $this->assertNotFalse($css, 'app.css no encontrado');
 
         // Pares declarados: --taap-ct-<nombre>: <texto> <superficie>;
@@ -47,6 +47,6 @@ final class ContrastTokenTest extends TestCase
             }
         }
 
-        $this->assertSame([], $bad, 'pares por debajo de AA 4.5:1 — ' . implode(' · ', $bad));
+        $this->assertSame([], $bad, 'pares por debajo de AA 4.5:1 — '.implode(' · ', $bad));
     }
 }

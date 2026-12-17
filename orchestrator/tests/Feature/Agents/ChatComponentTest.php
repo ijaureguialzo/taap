@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Agents\AgentEvent;
+use App\Agents\AgentManager;
+use App\Agents\EventSink;
 use App\Enums\AgentRuntime;
 use App\Enums\AgentStatus;
+use App\Jobs\BridgeSendMessage;
 use App\Livewire\Agents\Chat;
 use App\Models\Agent;
 use App\Models\AgentEventRow;
-use App\Jobs\BridgeSendMessage;
 use App\Models\ChatMessage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,8 +36,8 @@ class ChatComponentTest extends TestCase
         parent::setUp();
 
         $this->app->bind(
-            \App\Agents\AgentManager::class,
-            fn ($app) => $this->createMock(\App\Agents\AgentManager::class),
+            AgentManager::class,
+            fn ($app) => $this->createMock(AgentManager::class),
         );
         Queue::fake();
     }
@@ -126,9 +129,9 @@ class ChatComponentTest extends TestCase
 
         // El sink (no el componente) persiste el final; el componente lo
         // recibe por canal para cerrar el esqueleto.
-        app(\App\Agents\EventSink::class)->dispatch(
+        app(EventSink::class)->dispatch(
             $agent,
-            \App\Agents\AgentEvent::messageFinal('r-9', 'hola', 'pensé'),
+            AgentEvent::messageFinal('r-9', 'hola', 'pensé'),
         );
         $test->call('agentEvent', [
             'agent_id' => $agent->id,
@@ -179,7 +182,7 @@ class ChatComponentTest extends TestCase
             ->assertDispatched('message-sent');
 
         // El prompt se encola en la cola FIFO del bridge (sync en tests).
-        Queue::assertPushedOn('taap-bridge', \App\Jobs\BridgeSendMessage::class);
+        Queue::assertPushedOn('taap-bridge', BridgeSendMessage::class);
         $this->assertSame(
             1,
             ChatMessage::where('agent_id', $agent->id)->where('author', 'user')->count(),

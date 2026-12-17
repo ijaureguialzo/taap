@@ -7,6 +7,7 @@ use App\Agents\EventSink;
 use App\Agents\HermesAdapter;
 use App\Models\Agent;
 use App\Models\AgentToken;
+use App\Models\ChatMessage;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Models\User;
@@ -99,19 +100,18 @@ class HermesAdapterTest extends TestCase
             ...$extra,
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n\n";
 
-        $progress = fn (string $status, string $tool, string $label, string $id) =>
-            "event: hermes.tool.progress\n".
+        $progress = fn (string $status, string $tool, string $label, string $id) => "event: hermes.tool.progress\n".
             'data: '.json_encode(['tool' => $tool, 'label' => $label, 'toolCallId' => $id, 'status' => $status])."\n\n";
 
         return $chunk(['role' => 'assistant'], null)
-            . ": keepalive\n\n"
-            . $chunk(['reasoning_content' => "The user is asking for 17 × 23. Let me verify with a tool.\n"], null)
-            . $progress('running', 'terminal', 'python3 -c "print(17 * 23)"', 'call_1_0')
-            . $progress('completed', 'terminal', '', 'call_1_0')
-            . $chunk(['reasoning_content' => "17 × 23 = 17 × 20 + 17 × 3 = 340 + 51 = 391. Verificado.\n"], null)
-            . $chunk(['content' => "\nStep by step: 391.\n\nLa respuesta es 391 (verificada)."], null)
-            . $chunk(new \stdClass, 'stop', ['usage' => ['prompt_tokens' => 34469, 'completion_tokens' => 273, 'total_tokens' => 34742]])
-            . "data: [DONE]\n\n";
+            .": keepalive\n\n"
+            .$chunk(['reasoning_content' => "The user is asking for 17 × 23. Let me verify with a tool.\n"], null)
+            .$progress('running', 'terminal', 'python3 -c "print(17 * 23)"', 'call_1_0')
+            .$progress('completed', 'terminal', '', 'call_1_0')
+            .$chunk(['reasoning_content' => "17 × 23 = 17 × 20 + 17 × 3 = 340 + 51 = 391. Verificado.\n"], null)
+            .$chunk(['content' => "\nStep by step: 391.\n\nLa respuesta es 391 (verificada)."], null)
+            .$chunk(new \stdClass, 'stop', ['usage' => ['prompt_tokens' => 34469, 'completion_tokens' => 273, 'total_tokens' => 34742]])
+            ."data: [DONE]\n\n";
     }
 
     public function test_stream_with_reasoning_maps_to_separated_thinking(): void
@@ -160,7 +160,7 @@ class HermesAdapterTest extends TestCase
         $this->assertSame(trim($thinking), $final->payload['thinking']);
 
         // y el sink lo asento en la meta del mensaje de chat
-        $row = \App\Models\ChatMessage::where('agent_id', $agent->id)->first();
+        $row = ChatMessage::where('agent_id', $agent->id)->first();
         $this->assertNotNull($row);
         $this->assertSame($final->payload['thinking'], $row->meta['thinking'] ?? null);
 
@@ -178,9 +178,9 @@ class HermesAdapterTest extends TestCase
         $agent = $this->agent();
 
         $sse = 'data: '.json_encode(['choices' => [['delta' => ['reasoning_content' => 'Solo pensé esto.'], 'finish_reason' => null]]])."\n\n"
-            . 'data: '.json_encode(['choices' => [['delta' => ['content' => 'Solo pensé esto.'], 'finish_reason' => null]]])."\n\n"
-            . 'data: '.json_encode(['choices' => [['delta' => new \stdClass, 'finish_reason' => 'stop']]])."\n\n"
-            . "data: [DONE]\n\n";
+            .'data: '.json_encode(['choices' => [['delta' => ['content' => 'Solo pensé esto.'], 'finish_reason' => null]]])."\n\n"
+            .'data: '.json_encode(['choices' => [['delta' => new \stdClass, 'finish_reason' => 'stop']]])."\n\n"
+            ."data: [DONE]\n\n";
 
         Http::fake(fn (Request $request) => Http::response($sse, 200, ['Content-Type' => 'text/event-stream']));
 
@@ -198,8 +198,8 @@ class HermesAdapterTest extends TestCase
         $agent = $this->agent();
 
         $sse = 'data: '.json_encode(['choices' => [['delta' => ['content' => 'Listo.'], 'finish_reason' => null]]])."\n\n"
-            . 'data: '.json_encode(['choices' => [['delta' => new \stdClass, 'finish_reason' => 'stop']]])."\n\n"
-            . "data: [DONE]\n\n";
+            .'data: '.json_encode(['choices' => [['delta' => new \stdClass, 'finish_reason' => 'stop']]])."\n\n"
+            ."data: [DONE]\n\n";
 
         Http::fake(fn (Request $request) => Http::response($sse, 200, ['Content-Type' => 'text/event-stream']));
 

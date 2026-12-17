@@ -3,9 +3,14 @@
 namespace App\Services;
 
 use App\Agents\AgentEvent;
+use App\Agents\EventSink;
 use App\Models\Agent;
+use App\Models\AgentEventRow;
+use App\Models\ChatMessage;
 use App\Models\Model;
 use App\Support\Settings;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -103,9 +108,9 @@ class MemoryCurator
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, \App\Models\AgentEventRow>  $events
-     * @param  \Illuminate\Support\Collection<int, \App\Models\ChatMessage>  $messages
-     * @param  \Illuminate\Support\Carbon  $windowStart
+     * @param  Collection<int, AgentEventRow>  $events
+     * @param  Collection<int, ChatMessage>  $messages
+     * @param  Carbon  $windowStart
      */
     protected function buildPrompt(Agent $agent, $events, $messages, $windowStart): string
     {
@@ -119,7 +124,7 @@ class MemoryCurator
         }
 
         $lines = [
-            "Resume qué pasó con el agente «" . $agent->name . "» en la ventana reciente.",
+            'Resume qué pasó con el agente «'.$agent->name.'» en la ventana reciente.',
             'Eventos: '.$events->count(),
         ];
         if ($toolCounts !== []) {
@@ -160,7 +165,7 @@ class MemoryCurator
 
         $model = Model::find($modelId);
         if (! $model || ! $model->provider) {
-            Log::warning("TaapMemoryCurate: modelo del curador %s no disponible (agente %s)", $modelId, $agent->id);
+            Log::warning('TaapMemoryCurate: modelo del curador %s no disponible (agente %s)', $modelId, $agent->id);
 
             return null;
         }
@@ -180,8 +185,8 @@ class MemoryCurator
     /**
      * Heurístico sin LLM: herramientas usadas + balance de mensajes del periodo.
      *
-     * @param  \Illuminate\Support\Collection<int, mixed>  $events
-     * @param  \Illuminate\Support\Collection<int, mixed>  $messages
+     * @param  Collection<int, mixed>  $events
+     * @param  Collection<int, mixed>  $messages
      */
     protected function fallbackSummary($events, $messages): ?string
     {
@@ -227,7 +232,7 @@ class MemoryCurator
         }
 
         try {
-            $sink = app(\App\Agents\EventSink::class);
+            $sink = app(EventSink::class);
             $sink->dispatch($agent, AgentEvent::error("Síntesis entre turnos falló: {$cause}"));
         } catch (\Throwable $e) {
             Log::warning('TaapMemoryCurate: no se pudo registrar el fallo en eventos: '.$e->getMessage());

@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Proxy;
 
 use App\Http\Controllers\Controller;
 use App\Models\Agent;
-use App\Support\UpstreamIdentity;
-use App\Services\ModelUsageLogger;
 use App\Models\AgentToken;
 use App\Models\ModelProvider;
+use App\Services\ModelUsageLogger;
+use App\Support\UpstreamIdentity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -379,7 +379,7 @@ class ModelProxyController extends Controller
      *
      * @param  array<string, mixed>|null  $data
      */
-    protected function logUsage(Agent $agent, ?\App\Models\ModelProvider $provider, ?array $data, int $status, int $latencyMs, bool $stream, bool $isAnthropic): void
+    protected function logUsage(Agent $agent, ?ModelProvider $provider, ?array $data, int $status, int $latencyMs, bool $stream, bool $isAnthropic): void
     {
         $usage = is_array($data['usage'] ?? null) ? $data['usage'] : [];
 

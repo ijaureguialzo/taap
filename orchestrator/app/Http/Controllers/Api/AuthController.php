@@ -9,6 +9,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
+use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Fortify;
+use Laravel\Passkeys\Actions\DeletePasskey;
 
 class AuthController extends Controller
 {
@@ -70,8 +76,8 @@ class AuthController extends Controller
             return response()->json(['message' => 'El 2FA no está habilitado para este usuario'], 422);
         }
 
-        $provider = app(\Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider::class);
-        $secret = \Laravel\Fortify\Fortify::currentEncrypter()->decrypt($user->two_factor_secret);
+        $provider = app(TwoFactorAuthenticationProvider::class);
+        $secret = Fortify::currentEncrypter()->decrypt($user->two_factor_secret);
 
         if (filled($data['recovery_code'] ?? null)) {
             $recoveryCode = collect($user->recoveryCodes())->first(function ($code) use ($data) {
@@ -126,9 +132,9 @@ class AuthController extends Controller
             ], 409);
         }
 
-        app(\Laravel\Fortify\Actions\EnableTwoFactorAuthentication::class)($user);
+        app(EnableTwoFactorAuthentication::class)($user);
         $user->refresh();
-        $secret = \Laravel\Fortify\Fortify::currentEncrypter()->decrypt($user->two_factor_secret);
+        $secret = Fortify::currentEncrypter()->decrypt($user->two_factor_secret);
 
         return response()->json([
             'enabled' => false,
@@ -152,7 +158,7 @@ class AuthController extends Controller
         }
 
         try {
-            app(\Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication::class)($user, $data['code']);
+            app(ConfirmTwoFactorAuthentication::class)($user, $data['code']);
         } catch (\Throwable $e) {
             return response()->json(['message' => 'Código 2FA inválido'], 422);
         }
@@ -171,7 +177,7 @@ class AuthController extends Controller
             return response()->json(['enabled' => false]);
         }
 
-        app(\Laravel\Fortify\Actions\DisableTwoFactorAuthentication::class)($user);
+        app(DisableTwoFactorAuthentication::class)($user);
 
         return response()->json(['enabled' => false]);
     }
@@ -204,7 +210,7 @@ class AuthController extends Controller
             return response()->json(['message' => 'Passkey no encontrado'], 404);
         }
 
-        app(\Laravel\Passkeys\Actions\DeletePasskey::class)($user, $passkey);
+        app(DeletePasskey::class)($user, $passkey);
 
         return response()->json(['ok' => true]);
     }

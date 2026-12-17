@@ -3,6 +3,8 @@
 namespace Tests\Feature\Agents;
 
 use App\Agents\AgentManager;
+use App\Livewire\Agents\Settings;
+use App\Livewire\Settings\Index;
 use App\Models\Agent;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -46,7 +48,7 @@ class MemoryAuditTest extends TestCase
 
         $memory = $this->agent->memories()->create(['created_by' => 'user', 'body' => 'recuerdo secreto de prueba']);
 
-        $component = Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $this->agent]);
+        $component = Livewire::test(Settings::class, ['agent' => $this->agent]);
 
         $component->call('compartirMemoria');
         $entries = $this->auditEntries('memory.shared');
@@ -80,7 +82,7 @@ class MemoryAuditTest extends TestCase
             'entry_body' => 'recuerdo original',
         ]);
 
-        $component = Livewire::test(\App\Livewire\Settings\Index::class);
+        $component = Livewire::test(Index::class);
 
         $component->call('salaSeleccionarUsuario', $this->owner->id)
             ->call('abrirEdicionSala', $row->id)

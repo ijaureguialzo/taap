@@ -21,7 +21,7 @@ class MemoryContextBuilder
 
     /**
      * @param  string  $content  El mensaje original (sin wrappear).
-     * @return string  El mensaje con la memoria prefijada, o el original si no hay nada que prefijar.
+     * @return string El mensaje con la memoria prefijada, o el original si no hay nada que prefijar.
      */
     public function wrap(Agent $agent, string $content): string
     {

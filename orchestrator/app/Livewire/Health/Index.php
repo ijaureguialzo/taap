@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Health;
 
+use App\Models\Agent;
 use App\Services\HealthSummary;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ class Index extends Component
             ->map(function ($row) {
                 $parts = explode('_', $row->key, 4); // failure_notification_last_<agentId>
                 $agentId = (int) ($parts[3] ?? 0);
-                $agent = \App\Models\Agent::find($agentId);
+                $agent = Agent::find($agentId);
                 $payload = json_decode($row->value, true);
 
                 return [

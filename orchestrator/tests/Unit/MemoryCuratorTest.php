@@ -5,11 +5,11 @@ namespace Tests\Unit;
 use App\Jobs\TaapMemoryCurate;
 use App\Models\Agent;
 use App\Models\AgentMemorySynthesis;
-use App\Models\ChatMessage;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Models\User;
 use App\Services\MemoryCurator;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -60,7 +60,7 @@ class MemoryCuratorTest extends TestCase
 
     protected function configureCuratorModel(Model $model): void
     {
-        $this->app->make(\App\Support\Settings::class)->setCuratorModelId($model->id);
+        $this->app->make(Settings::class)->setCuratorModelId($model->id);
     }
 
     public function test_writes_synthesis_via_llm_model(): void

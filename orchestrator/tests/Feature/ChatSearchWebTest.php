@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Agents\Chat;
 use App\Models\Agent;
 use App\Models\ChatMessage;
 use App\Models\User;
@@ -32,7 +33,7 @@ class ChatSearchWebTest extends TestCase
 
     public function test_search_filters_displayed_results(): void
     {
-        Livewire::test(\App\Livewire\Agents\Chat::class, ['agent' => $this->agent])
+        Livewire::test(Chat::class, ['agent' => $this->agent])
             ->set('searchQuery', 'mundo')
             ->assertSee('mundo')
             ->assertSee('export?format=md');
@@ -40,7 +41,7 @@ class ChatSearchWebTest extends TestCase
 
     public function test_empty_query_clears_results(): void
     {
-        Livewire::test(\App\Livewire\Agents\Chat::class, ['agent' => $this->agent])
+        Livewire::test(Chat::class, ['agent' => $this->agent])
             ->set('searchQuery', 'mundo')
             ->assertSee('mundo')
             ->set('searchQuery', '')
@@ -49,7 +50,7 @@ class ChatSearchWebTest extends TestCase
 
     public function test_export_links_are_present(): void
     {
-        Livewire::test(\App\Livewire\Agents\Chat::class, ['agent' => $this->agent])
+        Livewire::test(Chat::class, ['agent' => $this->agent])
             ->assertSee('/messages/export?format=md')
             ->assertSee('/messages/export?format=json');
     }

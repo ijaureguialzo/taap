@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -23,7 +24,7 @@ class TwoFactorApiTest extends TestCase
         $this->actingAs($this->user, 'sanctum');
     }
 
-    private function loginWithPassword(User $user): \Illuminate\Testing\TestResponse
+    private function loginWithPassword(User $user): TestResponse
     {
         return $this->postJson('/api/v1/auth/login', [
             'email' => $user->email,

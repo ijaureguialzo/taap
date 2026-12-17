@@ -80,7 +80,7 @@ class TemplateValidator
             throw ValidationException::withMessages(['cpu' => ['CPU debe estar entre 0 y 32']]);
         }
 
-        if ($memory !== null && (Trim($memory) === '' || mb_strlen($memory) > 32)) {
+        if ($memory !== null && (trim($memory) === '' || mb_strlen($memory) > 32)) {
             throw ValidationException::withMessages(['memory' => ['Memoria inválida (máx. 32 caracteres)']]);
         }
 

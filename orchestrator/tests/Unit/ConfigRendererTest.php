@@ -10,6 +10,7 @@ use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Symfony\Component\Yaml\Yaml;
 use Tests\TestCase;
 
 /**
@@ -181,7 +182,7 @@ class ConfigRendererTest extends TestCase
         $this->assertNotFalse($raw);
         $this->assertStringContainsString("approvals:\n  mode: smart\n  timeout: 300\n  cron_mode: deny\n", $raw);
 
-        $parsed = \Symfony\Component\Yaml\Yaml::parse($raw);
+        $parsed = Yaml::parse($raw);
         $this->assertSame(['mode' => 'smart', 'timeout' => 300, 'cron_mode' => 'deny'], $parsed['approvals']);
     }
 

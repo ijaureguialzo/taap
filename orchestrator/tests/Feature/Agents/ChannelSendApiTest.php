@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Livewire\Agents\Chat;
 use App\Models\Agent;
 use App\Models\AgentChannelMessage;
 use App\Models\AgentConnection;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Services\AgentConnectionMissingException;
 use App\Services\ChannelService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -163,7 +165,7 @@ class ChannelSendApiTest extends TestCase
     {
         $this->actingAs($this->owner);
 
-        $component = Livewire::test(\App\Livewire\Agents\Chat::class, ['agent' => $this->recipient]);
+        $component = Livewire::test(Chat::class, ['agent' => $this->recipient]);
 
         $component->assertSee('Enviar a otro agente')
             ->call('toggleChannelMode')
@@ -181,7 +183,7 @@ class ChannelSendApiTest extends TestCase
     {
         $this->actingAs($this->owner);
 
-        $component = Livewire::test(\App\Livewire\Agents\Chat::class, ['agent' => $this->recipient])
+        $component = Livewire::test(Chat::class, ['agent' => $this->recipient])
             ->call('toggleChannelMode')
             ->set('channelRecipient', $this->sender->id)
             ->set('channelBody', '   ')
@@ -196,7 +198,7 @@ class ChannelSendApiTest extends TestCase
     {
         AgentConnection::query()->delete();
 
-        $this->expectException(\App\Services\AgentConnectionMissingException::class);
+        $this->expectException(AgentConnectionMissingException::class);
         $this->expectExceptionMessage('Los agentes no tienen conexión explícita');
 
         app(ChannelService::class)->send($this->sender, $this->recipient, 'hola');
@@ -221,7 +223,7 @@ class ChannelSendApiTest extends TestCase
         $this->actingAs($this->owner);
         $unconnected = Agent::factory()->create(['owner_id' => $this->owner->id, 'name' => 'Ajeno al canal']);
 
-        $component = Livewire::test(\App\Livewire\Agents\Chat::class, ['agent' => $this->sender])
+        $component = Livewire::test(Chat::class, ['agent' => $this->sender])
             ->call('toggleChannelMode');
 
         $component->assertSee('Receptor');
@@ -233,7 +235,7 @@ class ChannelSendApiTest extends TestCase
         $this->actingAs($this->owner);
         AgentConnection::query()->delete();
 
-        $component = Livewire::test(\App\Livewire\Agents\Chat::class, ['agent' => $this->sender])
+        $component = Livewire::test(Chat::class, ['agent' => $this->sender])
             ->call('toggleChannelMode')
             ->set('channelRecipient', $this->recipient->id)
             ->set('channelBody', 'mensaje rechazado')

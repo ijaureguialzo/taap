@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Agents\AgentEvent;
 use App\Agents\EventSink;
 use App\Jobs\SendAgentFailureNotification;
 use App\Models\Agent;
-use App\Models\AgentEventRow;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -35,8 +36,8 @@ class FailureNotificationTest extends TestCase
         $this->actingAs($this->owner);
 
         // Configurar el webhook (settings) directamente para el test.
-        app(\App\Support\Settings::class)->setFailureWebhookUrl($url);
-        app(\App\Support\Settings::class)->setFailureWebhookSecret('test-secret');
+        app(Settings::class)->setFailureWebhookUrl($url);
+        app(Settings::class)->setFailureWebhookSecret('test-secret');
 
         Http::fake(['127.0.0.1:9910/*' => Http::response('ok', 200)]);
 
@@ -64,7 +65,7 @@ class FailureNotificationTest extends TestCase
     public function test_http_4xx_is_not_retried(): void
     {
         // 4xx: registrar y salir sin lanzar excepción (sin reintentos).
-        app(\App\Support\Settings::class)->setFailureWebhookUrl('http://127.0.0.1:9912/hook');
+        app(Settings::class)->setFailureWebhookUrl('http://127.0.0.1:9912/hook');
 
         Http::fake(['127.0.0.1:9912/*' => Http::response('bad request', 400)]);
 
@@ -74,7 +75,7 @@ class FailureNotificationTest extends TestCase
 
         Http::assertSentCount(1);
 
-        $last = app(\App\Support\Settings::class)->lastNotification('100');
+        $last = app(Settings::class)->lastNotification('100');
         $this->assertNotNull($last);
         $this->assertSame('failed', $last['status']);
         $this->assertSame(400, $last['http_code']);
@@ -89,11 +90,11 @@ class FailureNotificationTest extends TestCase
             'status' => 'working',
         ]);
 
-        app(\App\Support\Settings::class)->setFailureWebhookUrl('http://127.0.0.1:9910/hook');
+        app(Settings::class)->setFailureWebhookUrl('http://127.0.0.1:9910/hook');
 
         $sink = app(EventSink::class);
 
-        $event = \App\Agents\AgentEvent::statusChange('error');
+        $event = AgentEvent::statusChange('error');
         // Status change pasa por EventSink::setStatus (el webhook se encola
         // ahí). El evento actualiza agents.status y dispara el job.
         $sink->dispatch($agent->refresh(), $event);

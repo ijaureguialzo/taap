@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Livewire\Agents\Chat;
 use App\Models\Agent;
 use App\Models\AgentChannelMessage;
 use App\Models\ChatMessage;
@@ -76,7 +77,7 @@ class ChannelRenderTest extends TestCase
 
         $this->actingAs($this->owner);
 
-        $component = Livewire::test(\App\Livewire\Agents\Chat::class, ['agent' => $this->recipient]);
+        $component = Livewire::test(Chat::class, ['agent' => $this->recipient]);
 
         $html = $component->html();
         $this->assertStringContainsString('de Agente Emisor X', $html, 'el distintivo no nombra al agente emisor');

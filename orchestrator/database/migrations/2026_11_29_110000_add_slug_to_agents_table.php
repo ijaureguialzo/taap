@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Agent;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ return new class extends Migration
         $taken = DB::table('agents')->whereNotNull('slug')->pluck('slug')->all();
 
         foreach ($rows as $row) {
-            $slug = \App\Models\Agent::resolveSlug((string) $row->name, $taken);
+            $slug = Agent::resolveSlug((string) $row->name, $taken);
             DB::table('agents')->where('id', $row->id)->update(['slug' => $slug]);
             $taken[] = $slug;
         }

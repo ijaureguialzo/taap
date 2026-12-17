@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Agent;
-use App\Models\ModelUsage;
 use App\Models\ModelProvider;
+use App\Models\ModelUsage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

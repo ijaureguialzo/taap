@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\ChatMessage;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**

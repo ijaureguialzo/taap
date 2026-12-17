@@ -5,6 +5,7 @@ namespace Tests\Feature\Agents;
 use App\Agents\AgentManager;
 use App\Agents\AgentRuntimeAdapter;
 use App\Agents\ChatService;
+use App\Agents\MemoryContextBuilder;
 use App\Agents\RuntimeAdapters;
 use App\Models\Agent;
 use App\Models\AgentMemorySynthesis;
@@ -104,7 +105,7 @@ class MemoryContextInjectionTest extends TestCase
         $agent = Agent::factory()->create(['owner_id' => $owner->id]);
         $agent->memories()->create(['created_by' => 'user', 'body' => str_repeat('x', 1200)]);
 
-        $builder = new \App\Agents\MemoryContextBuilder();
+        $builder = new MemoryContextBuilder;
         $wrapped = $builder->wrap($agent, 'hola');
 
         $this->assertStringContainsString('[Memoria del agente]', $wrapped);

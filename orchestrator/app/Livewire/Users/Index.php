@@ -8,8 +8,8 @@ use App\Services\AuditLogger;
 use App\Support\UserLifecycle;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Livewire\Component;
 
 class Index extends Component

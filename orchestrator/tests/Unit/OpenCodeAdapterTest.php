@@ -47,8 +47,10 @@ class OpenCodeAdapterTest extends TestCase
         $this->dir = sys_get_temp_dir().'/taap-oc-'.uniqid();
         mkdir($this->dir.'/rpc', 0777, true);
         $this->sink = new EventSink;
-        $this->realDocker = new class ($this->dir.'/rpc') extends DockerClient {
-            public function __construct(private string $d) {
+        $this->realDocker = new class($this->dir.'/rpc') extends DockerClient
+        {
+            public function __construct(private string $d)
+            {
                 parent::__construct('docker-fake');
             }
 

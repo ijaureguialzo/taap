@@ -16,11 +16,11 @@ class AgentLogs
 
     /**
      * @return array{status: string, lines: list<string>}
-     *   status = 'ok' | 'no-container' | 'unavailable'
-     *   status = 'ok': líneas del tail (vacías si el contenedor no ha escrito nada)
-     *   status = 'no-container': el contenedor no existe o no tiene salida (el
-     *             comando docker logs falló con "No such container")
-     *   status = 'unavailable': docker no respondió / error de ejecución
+     *                                                    status = 'ok' | 'no-container' | 'unavailable'
+     *                                                    status = 'ok': líneas del tail (vacías si el contenedor no ha escrito nada)
+     *                                                    status = 'no-container': el contenedor no existe o no tiene salida (el
+     *                                                    comando docker logs falló con "No such container")
+     *                                                    status = 'unavailable': docker no respondió / error de ejecución
      */
     public function tail(Agent $agent, int $tail = 200): array
     {

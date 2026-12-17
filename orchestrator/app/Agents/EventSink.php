@@ -7,6 +7,7 @@ use App\Jobs\SendAgentFailureNotification;
 use App\Models\Agent;
 use App\Models\AgentEventRow;
 use App\Models\ChatMessage;
+use App\Services\ChannelMessageDispatcher;
 use App\Support\Settings;
 use Illuminate\Contracts\Broadcasting\Factory as BroadcastFactory;
 use Illuminate\Support\Facades\Log;
@@ -369,7 +370,7 @@ class EventSink
         // reposo, el mensaje pendiente más antiguo se entrega FIFO.
         if ($status === AgentStatus::Idle) {
             try {
-                app(\App\Services\ChannelMessageDispatcher::class)->dispatchNext($agent->refresh());
+                app(ChannelMessageDispatcher::class)->dispatchNext($agent->refresh());
             } catch (\Throwable $e) {
                 Log::warning('EventSink: fallo entregando mensaje de canal (agente '.$agent->id.'): '.$e->getMessage());
             }

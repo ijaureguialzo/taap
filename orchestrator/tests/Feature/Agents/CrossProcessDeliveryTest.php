@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Agents\AgentRuntimeAdapter;
 use App\Agents\CodexAdapter;
 use App\Agents\OpenCodeAdapter;
+use App\Agents\RuntimeAdapters;
 use App\Enums\AgentStatus;
 use App\Models\Agent;
 use App\Models\ChatMessage;
@@ -41,7 +43,7 @@ class CrossProcessDeliveryTest extends TestCase
     }
 
     /** Drenado final hasta idle (el ultimo pump del test). */
-    protected function drainToIdle(\App\Agents\AgentRuntimeAdapter $adapter, Agent $agent, int $timeout = 120): Agent
+    protected function drainToIdle(AgentRuntimeAdapter $adapter, Agent $agent, int $timeout = 120): Agent
     {
         return $this->pump($adapter, $agent, fn (Agent $a) => $a->status === AgentStatus::Idle, $timeout);
     }
@@ -65,7 +67,7 @@ class CrossProcessDeliveryTest extends TestCase
         // Instancia "daemon bridge" (adjunta y drena) e instancia "worker de
         // cola" (recien construida: $sessions vacio), compartiendo solo
         // ficheros, como los procesos reales.
-        $bridge = app(\App\Agents\RuntimeAdapters::class)->for($agent);
+        $bridge = app(RuntimeAdapters::class)->for($agent);
         $worker = new CodexAdapter(app(DockerClient::class), $this->sink);
 
         $agent = $this->drainToIdle($bridge, $agent, 180); // provision -> ready
@@ -130,7 +132,7 @@ class CrossProcessDeliveryTest extends TestCase
         $model = $this->modelFor($provider, 'gpt-codex-int', 'Codex Int');
         $agent = $this->makeAgent($user, $model, 'codex-xq', 'codex', 'taap/agent-codex:local');
 
-        $bridge = app(\App\Agents\RuntimeAdapters::class)->for($agent);
+        $bridge = app(RuntimeAdapters::class)->for($agent);
         $worker = new CodexAdapter(app(DockerClient::class), $this->sink);
 
         $agent = $this->drainToIdle($bridge, $agent, 180);
@@ -184,7 +186,7 @@ class CrossProcessDeliveryTest extends TestCase
         $model = $this->modelFor($provider, 'gpt-opencode-int', 'OC Int');
         $agent = $this->makeAgent($user, $model, 'oc-xproc', 'opencode', 'taap/agent-opencode:local');
 
-        $bridge = app(\App\Agents\RuntimeAdapters::class)->for($agent);
+        $bridge = app(RuntimeAdapters::class)->for($agent);
         $worker = new OpenCodeAdapter(app(DockerClient::class), $this->sink);
 
         $agent = $this->drainToIdle($bridge, $agent, 180); // -> ready/idle
@@ -253,7 +255,7 @@ class CrossProcessDeliveryTest extends TestCase
         $model = $this->modelFor($provider, 'gpt-opencode-int', 'OC Int');
         $agent = $this->makeAgent($user, $model, 'oc-xbatch', 'opencode', 'taap/agent-opencode:local');
 
-        $bridge = app(\App\Agents\RuntimeAdapters::class)->for($agent);
+        $bridge = app(RuntimeAdapters::class)->for($agent);
         $worker = new OpenCodeAdapter(app(DockerClient::class), $this->sink);
 
         $agent = $this->drainToIdle($bridge, $agent, 180);

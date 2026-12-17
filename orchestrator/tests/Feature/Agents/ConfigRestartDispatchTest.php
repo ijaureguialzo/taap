@@ -7,6 +7,8 @@ use App\Agents\EgressSync;
 use App\Enums\AgentRuntime;
 use App\Enums\AgentStatus;
 use App\Jobs\BridgeApplyConfig;
+use App\Livewire\Agents\Detail;
+use App\Livewire\Agents\Settings;
 use App\Models\Agent;
 use App\Models\Model;
 use App\Models\ModelProvider;
@@ -27,6 +29,7 @@ class ConfigRestartDispatchTest extends TestCase
     use RefreshDatabase;
 
     protected User $user;
+
     protected Model $model;
 
     protected function setUp(): void
@@ -80,7 +83,7 @@ class ConfigRestartDispatchTest extends TestCase
 
         $agent = $this->agent();
 
-        Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $agent])
+        Livewire::test(Settings::class, ['agent' => $agent])
             ->set('internet_enabled', true)
             ->set('allowed_sites_text', 'example.com')
             ->call('saveConfig');
@@ -94,7 +97,7 @@ class ConfigRestartDispatchTest extends TestCase
 
         $agent = $this->agent();
 
-        Livewire::test(\App\Livewire\Agents\Detail::class, ['agent' => $agent])
+        Livewire::test(Detail::class, ['agent' => $agent])
             ->set('system_prompt', 'nuevo prompt')
             ->call('saveConfig');
 
@@ -108,7 +111,7 @@ class ConfigRestartDispatchTest extends TestCase
 
         $agent = $this->agent();
 
-        Livewire::test(\App\Livewire\Agents\Settings::class, ['agent' => $agent])
+        Livewire::test(Settings::class, ['agent' => $agent])
             ->set('auto_restart', false)
             ->call('saveConfig');
 

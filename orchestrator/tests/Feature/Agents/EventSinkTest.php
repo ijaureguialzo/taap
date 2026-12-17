@@ -177,7 +177,8 @@ class EventSinkTest extends TestCase
         $agent = $this->agent('working');
         $sink = new EventSink;
 
-        $failing = new class extends RecordingBroadcaster {
+        $failing = new class extends RecordingBroadcaster
+        {
             public function broadcast(array $channels, $event, array $payload = []): void
             {
                 throw new \RuntimeException('Reverb caido');

@@ -3,8 +3,8 @@
 namespace App\Jobs;
 
 use App\Agents\AgentEvent;
-use App\Agents\MemoryContextBuilder;
 use App\Agents\EventSink;
+use App\Agents\MemoryContextBuilder;
 use App\Agents\RuntimeAdapters;
 use App\Models\Agent;
 use Illuminate\Bus\Queueable;

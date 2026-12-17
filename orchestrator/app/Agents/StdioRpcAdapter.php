@@ -124,6 +124,7 @@ abstract class StdioRpcAdapter implements AgentRuntimeAdapter
 
         Log::info(static::class.': IPC establecido con '.$agent->container_name);
     }
+
     public function detach(Agent $agent): void
     {
         $session = $this->sessions[$agent->id] ?? null;

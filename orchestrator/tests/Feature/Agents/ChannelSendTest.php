@@ -2,16 +2,14 @@
 
 namespace Tests\Feature\Agents;
 
+use App\Agents\AgentEvent;
 use App\Agents\AgentManager;
-use App\Agents\ChatService;
 use App\Agents\EventSink;
-use App\Agents\RuntimeAdapters;
 use App\Enums\AgentStatus;
 use App\Jobs\AgentChannelSend;
 use App\Jobs\BridgeSendMessage;
 use App\Models\Agent;
 use App\Models\AgentChannelMessage;
-use App\Models\AgentToken;
 use App\Models\ChatMessage;
 use App\Models\User;
 use App\Services\ChannelMessageDispatcher;
@@ -85,7 +83,7 @@ class ChannelSendTest extends TestCase
         $this->assertSame(0, ChatMessage::where('agent_id', $this->recipient->id)->count());
 
         // Al terminar el turno (estado -> idle) se entrega FIFO.
-        app(EventSink::class)->dispatch($this->recipient->refresh(), \App\Agents\AgentEvent::statusChange('idle'));
+        app(EventSink::class)->dispatch($this->recipient->refresh(), AgentEvent::statusChange('idle'));
 
         $channelMessage = $channelMessage->fresh();
         $this->assertSame('processed', $channelMessage->status);
@@ -121,7 +119,7 @@ class ChannelSendTest extends TestCase
 
         // Cuando el agente responde (idle): entrega.
         $this->app->instance(AgentManager::class, $this->createMock(AgentManager::class));
-        app(EventSink::class)->dispatch($this->recipient->refresh(), \App\Agents\AgentEvent::statusChange('idle'));
+        app(EventSink::class)->dispatch($this->recipient->refresh(), AgentEvent::statusChange('idle'));
 
         $channelMessage = $channelMessage->fresh();
         $this->assertSame('processed', $channelMessage->status);
@@ -157,7 +155,7 @@ class ChannelSendTest extends TestCase
         Queue::assertNotPushed(BridgeSendMessage::class);
 
         // Cuando el agente termina, se entrega el primero (FIFO).
-        app(EventSink::class)->dispatch($this->recipient->refresh(), \App\Agents\AgentEvent::statusChange('idle'));
+        app(EventSink::class)->dispatch($this->recipient->refresh(), AgentEvent::statusChange('idle'));
 
         $rows = AgentChannelMessage::where('recipient_agent_id', $this->recipient->id)->orderBy('id')->get();
         $this->assertSame(['processed', 'pending'], $rows->pluck('status')->all());

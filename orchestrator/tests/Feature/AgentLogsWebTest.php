@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Agents\Detail;
 use App\Models\Agent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -32,7 +33,7 @@ class AgentLogsWebTest extends TestCase
 
     public function test_logs_section_toggles_and_shows_status(): void
     {
-        Livewire::test(\App\Livewire\Agents\Detail::class, ['agent' => $this->agent])
+        Livewire::test(Detail::class, ['agent' => $this->agent])
             ->assertOk()
             ->call('toggleLogs')
             ->assertOk()
@@ -43,7 +44,7 @@ class AgentLogsWebTest extends TestCase
 
     public function test_logs_tail_selector_changes(): void
     {
-        Livewire::test(\App\Livewire\Agents\Detail::class, ['agent' => $this->agent])
+        Livewire::test(Detail::class, ['agent' => $this->agent])
             ->call('toggleLogs')
             ->call('setLogsTail', 500)
             ->assertSet('logsTail', 500);

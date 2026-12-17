@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Livewire\Settings\Index;
 use App\Models\Agent;
 use App\Models\Model;
 use App\Models\ModelProvider;
@@ -37,7 +38,7 @@ class SystemSettingsTest extends TestCase
 
     protected function systemPage()
     {
-        return Livewire::test(\App\Livewire\Settings\Index::class);
+        return Livewire::test(Index::class);
     }
 
     /* ───────────── acceso ───────────── */
