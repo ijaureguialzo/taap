@@ -209,7 +209,7 @@ class GraphPayload
         return [
             'nodes' => $nodes,
             'edges' => $edges,
-            'layout' => $payload?->payload ?? [],
+            'layout' => $payload === null ? [] : $payload->payload,
             'can_write' => true,
             'status_map' => $this->statusMap(),
         ];

@@ -9,6 +9,7 @@ use App\Models\AgentConnection;
 use App\Models\GraphLayout;
 use App\Models\KnowledgeBase;
 use App\Models\McpServer;
+use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\FileSystemException;
 use App\Services\FilesystemService;
@@ -40,6 +41,8 @@ class Index extends Component
 
     /**
      * Payload completo del grafo para el usuario actual.
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function graphPayload(): array
@@ -55,6 +58,7 @@ class Index extends Component
      * Persiste el payload del layout del usuario (drag en el lienzo).
      *
      * @param  array<string, array{x: float, y: float}>  $layout
+     * @return array<string, mixed>
      */
     #[Json]
     public function persistLayout(array $layout = []): array
@@ -86,6 +90,8 @@ class Index extends Component
 
     /**
      * Reset del layout: vacía el payload persistido.
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function resetLayout(): array
@@ -107,6 +113,8 @@ class Index extends Component
     /**
      * Crea una conexión entre dos nodos (comunicación o recurso).
      * Devuelve {ok:true, payload} o {ok:false, error, payload}.
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function connectEdge(string $sourceId, string $targetId): array
@@ -175,6 +183,8 @@ class Index extends Component
 
     /**
      * Elimina una arista del lienzo (comunicación o recurso).
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function disconnectEdge(string $sourceId, string $targetId): array
@@ -240,6 +250,8 @@ class Index extends Component
 
     /**
      * Alterna la conexión de una base de conocimiento con el agente.
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function toggleKnowledgeBase(int $agentId, int $knowledgeBaseId): array
@@ -271,6 +283,8 @@ class Index extends Component
 
     /**
      * Alterna la conexión de un servidor MCP con el agente.
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function toggleMcpServer(int $agentId, int $mcpServerId): array
@@ -299,6 +313,8 @@ class Index extends Component
 
     /**
      * Alterna la comunicación entre dos agentes.
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function toggleCommunication(int $agentId, int $peerAgentId): array
@@ -330,6 +346,8 @@ class Index extends Component
 
     /**
      * Añade (o actualiza) una carpeta del FS al agente; reinicia el agente.
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function addFsMount(int $agentId, ?string $path = null, ?string $mode = null): array
@@ -379,6 +397,8 @@ class Index extends Component
 
     /**
      * Cambia el modo de un montaje del agente.
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function updateFsMode(int $agentId, string $path, string $mode): array
@@ -394,7 +414,7 @@ class Index extends Component
         }
 
         try {
-            $mode = FsMountMode::from($mode)->value;
+            $modeValue = FsMountMode::from($mode);
         } catch (\Throwable) {
             return $this->fail('Modo de montaje inválido.');
         }
@@ -404,7 +424,7 @@ class Index extends Component
             return $this->fail('El montaje no existe.');
         }
 
-        $mount->mode = $mode;
+        $mount->mode = $modeValue;
         $mount->save();
 
         $this->restartAgent($agent);
@@ -414,6 +434,8 @@ class Index extends Component
 
     /**
      * Elimina el montaje del agente.
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function removeFsMount(int $agentId, string $path): array
@@ -437,6 +459,8 @@ class Index extends Component
 
     /**
      * Lista los directorios del picker (notación virtual del sujeto).
+     *
+     * @return array<string, mixed>
      */
     #[Json]
     public function fsBrowseEntries(string $dir): array
@@ -478,7 +502,7 @@ class Index extends Component
      * Resuelve el par (agente, recurso) del lienzo: el agente es siempre
      * "de un lado". Devuelve [agente, recurso] o [null, null].
      *
-     * @return array{0: ?array{type: string, id: mixed}, 1: ?array{type: string, id: mixed}}
+     * @return array{0: array{type: 'agent', id: int}|null, 1: array{type: 'agent'|'knowledge-base'|'mcp-server', id: int}|array{type: 'fs-folder', id: string}|null}
      */
     protected function resolvePair(string $sourceId, string $targetId): array
     {
@@ -500,7 +524,7 @@ class Index extends Component
     }
 
     /**
-     * @return array{type: string, id: mixed}|null
+     * @return array{type: 'agent'|'knowledge-base'|'mcp-server', id: int}|array{type: 'fs-folder', id: string}|null
      */
     protected function parseNodeId(string $nodeId): ?array
     {
@@ -521,6 +545,9 @@ class Index extends Component
         };
     }
 
+    /**
+     * @param  User  $user
+     */
     protected function audit($user, string $action, int $agentId, ?int $peerAgentId): void
     {
         app(AuditLogger::class)->log($user, $action, 'agent', (string) $agentId, array_filter([
@@ -528,11 +555,18 @@ class Index extends Component
         ]));
     }
 
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
     protected function ok(array $payload): array
     {
         return ['ok' => true, 'payload' => $payload];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function fail(string $message): array
     {
         return ['ok' => false, 'error' => $message, 'payload' => (new GraphPayload(Auth::user()))->build()];
@@ -547,6 +581,10 @@ class Index extends Component
         }
     }
 
+    /**
+     * @param  User  $user
+     * @return array<string, mixed>
+     */
     protected function connectKnowledgeBase($user, Agent $agent, int $kbId): array
     {
         $kb = KnowledgeBase::find($kbId);
@@ -573,6 +611,10 @@ class Index extends Component
         return $this->ok((new GraphPayload($user))->build());
     }
 
+    /**
+     * @param  User  $user
+     * @return array<string, mixed>
+     */
     protected function disconnectKnowledgeBase($user, Agent $agent, int $kbId): array
     {
         $kb = KnowledgeBase::find($kbId);
@@ -597,6 +639,10 @@ class Index extends Component
         return $this->ok((new GraphPayload($user))->build());
     }
 
+    /**
+     * @param  User  $user
+     * @return array<string, mixed>
+     */
     protected function connectMcpServer($user, Agent $agent, int $serverId): array
     {
         $server = McpServer::find($serverId);
@@ -620,6 +666,10 @@ class Index extends Component
         return $this->ok((new GraphPayload($user))->build());
     }
 
+    /**
+     * @param  User  $user
+     * @return array<string, mixed>
+     */
     protected function disconnectMcpServer($user, Agent $agent, int $serverId): array
     {
         $server = McpServer::find($serverId);
@@ -648,6 +698,10 @@ class Index extends Component
      * Crea el montaje en la carpeta canónica (ruta ya normalizada como
      * agent_fs_mounts.path). Modo por defecto read_write.
      */
+    /**
+     * @param  User  $user
+     * @return array<string, mixed>
+     */
     protected function connectFsFolder($user, Agent $agent, string $path, string $mode): array
     {
         $base = app(FilesystemService::class)->base();
@@ -667,6 +721,10 @@ class Index extends Component
         return $this->ok((new GraphPayload($user))->build());
     }
 
+    /**
+     * @param  User  $user
+     * @return array<string, mixed>
+     */
     protected function disconnectFsFolder($user, Agent $agent, string $path): array
     {
         $mount = $agent->fsMounts()->where('path', $path)->first();
@@ -683,6 +741,9 @@ class Index extends Component
 
     /**
      * La notación virtual del sujeto al path canónico desde la raíz /fs.
+     */
+    /**
+     * @param  User  $user
      */
     protected function canonicalMountPath($user, string $virtual): string
     {

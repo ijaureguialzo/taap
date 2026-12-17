@@ -22,7 +22,7 @@ return new class extends Migration
             ->orderBy('id')
             ->get(['id', 'name']);
 
-        $taken = DB::table('agents')->whereNotNull('slug')->pluck('slug')->all();
+        $taken = array_values(DB::table('agents')->whereNotNull('slug')->pluck('slug')->all());
 
         foreach ($rows as $row) {
             $slug = Agent::resolveSlug((string) $row->name, $taken);

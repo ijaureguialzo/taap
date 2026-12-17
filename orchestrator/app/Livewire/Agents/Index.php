@@ -6,6 +6,8 @@ use App\Agents\AgentManager;
 use App\Agents\QuotaExceededException;
 use App\Models\Agent;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -272,6 +274,8 @@ class Index extends Component
 
     /**
      * Alcance del usuario (admin: todos; no admin: solo los suyos), más el filtro.
+     *
+     * @return Builder<Agent>
      */
     protected function filteredQuery()
     {
@@ -289,6 +293,8 @@ class Index extends Component
 
     /**
      * Alcance del usuario sin el filtro (para las operaciones masivas).
+     *
+     * @return Builder<Agent>
      */
     protected function scopedAgentsQuery()
     {
@@ -300,6 +306,8 @@ class Index extends Component
 
     /**
      * Agentes seleccionados validados contra el alcance de la lista.
+     *
+     * @return Collection<int, Agent>
      */
     protected function selectedAgents()
     {

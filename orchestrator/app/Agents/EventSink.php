@@ -359,7 +359,7 @@ class EventSink
             if ($settings->failureWebhookUrl()) {
                 SendAgentFailureNotification::dispatch(
                     $agent->id,
-                    $previous?->value ?? '',
+                    $previous->value,
                     $status->value,
                     $this->causeForError($agent)
                 );
@@ -391,7 +391,7 @@ class EventSink
             ->latest('occurred_at')
             ->first();
 
-        $payload = (array) ($last?->payload ?? []);
+        $payload = (array) ($last === null ? [] : $last->payload);
 
         return (string) ($payload['message'] ?? 'error');
     }

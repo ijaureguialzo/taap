@@ -33,7 +33,7 @@ abstract class StdioRpcAdapter implements AgentRuntimeAdapter
      * Estado por agente (una sola sesion RPC viva por agente en este
      * proceso: hay un SOLO lector y un SOLO escritor).
      *
-     * @var array<int, array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string}>
+     * @var array<int, array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, ...}>
      */
     protected array $sessions = [];
 
@@ -180,7 +180,7 @@ abstract class StdioRpcAdapter implements AgentRuntimeAdapter
     }
 
     /**
-     * @return array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string}
+     * @return array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, ...}
      */
     protected function newSessionState(Agent $agent, string $dir, int $offset): array
     {
@@ -206,7 +206,7 @@ abstract class StdioRpcAdapter implements AgentRuntimeAdapter
     }
 
     /**
-     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string}  $session
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, ...}  $session
      */
     protected function spawnCoprocesses(string $containerName, array &$session): void
     {
@@ -228,7 +228,7 @@ abstract class StdioRpcAdapter implements AgentRuntimeAdapter
      * trabajo pendiente (input sin entregar o agente activo) y `out` no
      * crece en 60s.
      *
-     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string}  $session
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, ...}  $session
      */
     protected function readerStale(array $session, Agent $agent): bool
     {

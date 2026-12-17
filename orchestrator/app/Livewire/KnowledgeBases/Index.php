@@ -119,7 +119,7 @@ class Index extends Component
                 'name' => $kb->name,
                 'slug' => $kb->slug,
                 'description' => $kb->description,
-                'owner' => $kb->owner?->name ?? '—',
+                'owner' => $kb->owner->name,
                 'share_level' => $kb->share_level,
                 'files_count' => $kb->files()->count(),
                 'shares_count' => $kb->shares()->count(),

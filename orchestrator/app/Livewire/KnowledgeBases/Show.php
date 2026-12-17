@@ -9,6 +9,7 @@ use App\Models\KnowledgeBaseFile;
 use App\Models\User;
 use App\Services\AuditLogger;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -26,6 +27,7 @@ class Show extends Component
 
     public KnowledgeBase $kb;
 
+    /** @var UploadedFile|TemporaryUploadedFile|string|null */
     public $uploadFile = null;
 
     /** @var bool El temp upload fue rechazado (p. ej. por el tope de tamano) */
@@ -322,7 +324,7 @@ class Show extends Component
             return;
         }
 
-        $userName = $share->user?->name ?? '—';
+        $userName = $share->user->name;
 
         $share->delete();
 
@@ -387,14 +389,14 @@ class Show extends Component
         $shares = $this->kb->shares()->with('user')->orderBy('id')->get()->map(fn ($s) => [
             'id' => $s->id,
             'user_id' => $s->user_id,
-            'user' => $s->user?->name ?? '—',
+            'user' => $s->user->name,
             'level' => $s->level,
         ]);
 
         $connected = $this->kb->agentConnections()->with('agent')->orderBy('id')->get()->map(fn ($c) => [
             'id' => $c->id,
             'agent_id' => $c->agent_id,
-            'agent' => $c->agent?->name ?? '—',
+            'agent' => $c->agent->name,
         ]);
 
         $allAgents = Agent::whereNotNull('name')->orderBy('name')->get();

@@ -19,11 +19,17 @@ class AgentTemplate extends Model
         'cpu' => 'decimal:2',
     ];
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
     }
 
+    /**
+     * @return BelongsTo<\App\Models\Model, $this>
+     */
     public function model(): BelongsTo
     {
         return $this->belongsTo(\App\Models\Model::class, 'model_id');

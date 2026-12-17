@@ -15,9 +15,11 @@ enum FsMountMode: string
 
     /**
      * Valores crudos: para reglas de validacion de la API y la web.
+     *
+     * @return list<string>
      */
     public static function values(): array
     {
-        return array_column(self::cases(), 'value');
+        return array_values(array_column(self::cases(), 'value'));
     }
 }

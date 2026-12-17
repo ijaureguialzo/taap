@@ -34,6 +34,7 @@ class Profile extends Component
 
     public ?string $setupQrSvg = null;
 
+    /** @var list<string> */
     public array $recoveryCodes = [];
 
     public string $passkeyName = '';
@@ -95,7 +96,8 @@ class Profile extends Component
         $this->setupSecret = null;
         $this->setupQrSvg = null;
         $this->twoFactorCode = '';
-        $this->recoveryCodes = $user->recoveryCodes() ?? [];
+        $recoveryCodes = $user->recoveryCodes() ?? [];
+        $this->recoveryCodes = is_array($recoveryCodes) ? array_values($recoveryCodes) : [];
 
         session()->flash('success', __('profile.two_factor_enabled'));
     }
@@ -150,7 +152,8 @@ class Profile extends Component
         app(GenerateNewRecoveryCodes::class)($user);
         $user->refresh();
 
-        $this->recoveryCodes = $user->recoveryCodes() ?? [];
+        $recoveryCodes = $user->recoveryCodes() ?? [];
+        $this->recoveryCodes = is_array($recoveryCodes) ? array_values($recoveryCodes) : [];
 
         session()->flash('success', __('profile.recovery_codes_regenerated'));
     }

@@ -7,6 +7,7 @@ use App\Agents\EgressSync;
 use App\Enums\FsMountMode;
 use App\Jobs\BridgeApplyConfig;
 use App\Models\Agent;
+use App\Models\AgentMemory;
 use App\Models\KnowledgeBase;
 use App\Models\Model;
 use App\Models\User;
@@ -16,6 +17,7 @@ use App\Services\FileSystemException;
 use App\Services\FilesystemService;
 use App\Support\AllowedSites;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
@@ -362,7 +364,11 @@ class Settings extends Component
 
     /* ───────────── Memoria (2.1 + 2.4) ───────────── */
 
-    /** Memoria del agente, filtrada por la búsqueda (case-insensitive). */
+    /**
+     * Memoria del agente, filtrada por la búsqueda (case-insensitive).
+     *
+     * @return Collection<int, AgentMemory>
+     */
     protected function memorias()
     {
         $q = trim($this->memoriaBusqueda);

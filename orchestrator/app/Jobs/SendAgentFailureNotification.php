@@ -60,6 +60,11 @@ class SendAgentFailureNotification implements ShouldQueue
         ];
 
         $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($body === false) {
+            Log::warning('failure-notification: no se pudo codificar el payload', ['agent_id' => $this->agentId]);
+
+            return;
+        }
 
         $headers = [
             'Content-Type' => 'application/json',

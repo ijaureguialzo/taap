@@ -24,7 +24,7 @@ class VisionCaptioner
      * @param  string  $imagePath  ruta absoluta (JPEG/PNG)
      * @return string el texto caption generado
      *
-     * @throws RuntimeException si la solicitud falla o la respuesta no trae caption usable
+     * @throws \RuntimeException si la solicitud falla o la respuesta no trae caption usable
      */
     public function caption(ModelProvider $provider, Model $model, string $imagePath): string
     {

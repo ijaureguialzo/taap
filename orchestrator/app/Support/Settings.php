@@ -15,7 +15,10 @@ use Illuminate\Support\Facades\DB;
  */
 class Settings
 {
-    /** Valores por defecto para claves aún no persistidas. */
+    /** Valores por defecto para claves aún no persistidas.
+     *
+     * @var array<string, string>
+     */
     protected static array $defaults = [
         'registration_enabled' => 'true',
     ];
@@ -225,12 +228,17 @@ class Settings
 
     public function storeLastNotification(string $agentId, string $status, ?int $httpCode, ?string $error): void
     {
-        $this->set('failure_notification_last_'.$agentId, json_encode([
+        $encoded = json_encode([
             'status' => $status,
             'http_code' => $httpCode,
             'error' => $error,
             'at' => now()->toIso8601String(),
-        ]));
+        ]);
+        if ($encoded === false) {
+            return;
+        }
+
+        $this->set('failure_notification_last_'.$agentId, $encoded);
     }
 
     /** @return array{status: string, http_code: ?int, error: ?string, at: ?string}|null */
@@ -244,6 +252,15 @@ class Settings
 
         $data = json_decode($raw, true);
 
-        return is_array($data) ? $data : null;
+        if (! is_array($data)) {
+            return null;
+        }
+
+        return [
+            'status' => (string) ($data['status'] ?? ''),
+            'http_code' => isset($data['http_code']) && is_int($data['http_code']) ? $data['http_code'] : null,
+            'error' => isset($data['error']) && is_string($data['error']) ? $data['error'] : null,
+            'at' => isset($data['at']) && is_string($data['at']) ? $data['at'] : null,
+        ];
     }
 }

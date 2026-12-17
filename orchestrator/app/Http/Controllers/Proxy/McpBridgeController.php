@@ -188,7 +188,7 @@ class McpBridgeController extends Controller
     }
 
     /**
-     * @param  list<string>  $fieldDocs
+     * @param  array<string, string>  $fieldDocs
      * @return array<string, mixed>
      */
     protected function kbTool(string $name, string $description, array $fieldDocs): array
@@ -356,7 +356,7 @@ class McpBridgeController extends Controller
     }
 
     /**
-     * @param  list<string>  $fieldDocs
+     * @param  array<string, string>  $fieldDocs
      * @return array<string, mixed>
      */
     protected function memoryTool(string $name, string $description, array $fieldDocs): array

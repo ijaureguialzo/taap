@@ -8,6 +8,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Fila de telemetría de una petición al Model Proxy (model-usage-tracking).
  * Solo lectura desde la app: escritura best-effort una vez por respuesta.
+ *
+ * @property int $requests
+ * @property int $tokens_in
+ * @property int $tokens_out
+ * @property int $errors
+ * @property float|null $latency_avg
  */
 class ModelUsage extends Model
 {
@@ -33,16 +39,25 @@ class ModelUsage extends Model
         'stream' => 'boolean',
     ];
 
+    /**
+     * @return BelongsTo<Agent, $this>
+     */
     public function agent(): BelongsTo
     {
         return $this->belongsTo(Agent::class, 'agent_id');
     }
 
+    /**
+     * @return BelongsTo<ModelProvider, $this>
+     */
     public function provider(): BelongsTo
     {
         return $this->belongsTo(ModelProvider::class, 'provider_id');
     }
 
+    /**
+     * @return BelongsTo<Model, $this>
+     */
     public function model(): BelongsTo
     {
         return $this->belongsTo(Model::class, 'model_id');

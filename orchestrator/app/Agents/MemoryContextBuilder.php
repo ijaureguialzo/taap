@@ -45,7 +45,8 @@ class MemoryContextBuilder
             ->get();
         if ($room->isNotEmpty()) {
             $lines = $room->map(function ($r) {
-                $name = $r->entryAgent?->name ?? "agente #{$r->entry_agent_id}";
+                $entryAgent = $r->entryAgent;
+                $name = $entryAgent === null ? "agente #{$r->entry_agent_id}" : $entryAgent->name;
 
                 return '- (de '.$name.', solo lectura) '.$this->clip((string) $r->entry_body, 500);
             })->all();

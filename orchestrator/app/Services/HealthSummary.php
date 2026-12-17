@@ -39,7 +39,7 @@ class HealthSummary
                 return [
                     'agent_id' => (int) $event->agent_id,
                     'name' => $event->agent?->name,
-                    'runtime' => $event->agent?->runtime?->value ?? null,
+                    'runtime' => $event->agent?->runtime->value ?? null,
                     'cause' => (string) ($payload['message'] ?? 'error'),
                     'at' => $event->occurred_at?->toIso8601String(),
                 ];

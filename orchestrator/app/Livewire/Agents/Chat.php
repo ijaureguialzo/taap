@@ -11,6 +11,7 @@ use App\Models\ChatMessage;
 use App\Services\ChannelService;
 use App\Services\ChatSearch;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -43,7 +44,10 @@ class Chat extends Component
      *  al cambiar (debounce); los resultados se cachean en la componente. */
     public string $searchQuery = '';
 
-    /** Resultados del último término (cache en componente). */
+    /** Resultados del último término (cache en componente).
+     *
+     * @var list<array<string, mixed>>
+     */
     public array $searchResults = [];
 
     /** Disciplina: ¿la búsqueda viene de un clic? (ya no se re-busca) */
@@ -382,7 +386,7 @@ class Chat extends Component
      * `run_id` del historial; el blade la pinta colapsada en la burbuja.
      *
      * @param  array<int, array<string, mixed>>  $history
-     * @return array<int, list<array{type: string, tool: ?string, ok: bool, summary: string, at: string}>>
+     * @return array<string, array<int, array{type: string, tool: ?string, ok: bool, summary: string|null, at: string}>>
      */
     protected function activitiesByRunFor(array $history): array
     {
@@ -413,7 +417,7 @@ class Chat extends Component
                     default => (string) ($row->payload['summary'] ?? ''),
                 },
                 'at' => $row->occurred_at->toIso8601String(),
-            ])->all())
+            ])->values()->all())
             ->filter(fn (array $lines) => $lines !== [])
             ->all();
     }
@@ -502,8 +506,10 @@ class Chat extends Component
      * Otros agentes del usuario dueño del agente actual (emisor excluido),
      * filtrados a los pares con conexión explícita (agent-graph, design D7):
      * el canal se entrena solo sobre pares conectados.
+     *
+     * @return Collection<int, Agent>
      */
-    protected function otherAgents()
+    protected function otherAgents(): Collection
     {
         $peerIds = AgentConnection::forAgent($this->agent)
             ->get()

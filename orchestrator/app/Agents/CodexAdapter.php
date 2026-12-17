@@ -4,6 +4,7 @@ namespace App\Agents;
 
 use App\Models\Agent;
 use App\Support\DockerClient;
+use App\Support\ProcessStreams;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -32,6 +33,11 @@ use Illuminate\Support\Facades\Log;
  */
 class CodexAdapter extends StdioRpcAdapter
 {
+    /**
+     * @var array<int, array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, thread_id: ?string, thread_established: bool, approvals: array<string, array{rpc_id: int|string, amendment: array<string, mixed>|null, at: float}>, pending_turns: list<string>, thinking: array<string, string>, agent: Agent}>
+     */
+    protected array $sessions = [];
+
     public function __construct(
         DockerClient $docker,
         EventSink $sink,
@@ -68,6 +74,9 @@ class CodexAdapter extends StdioRpcAdapter
      * Estado de sesion: el de la base + los que necesita el dialecto Codex
      * (hilo actual, aprobaciones pendientes, agente cacheado para la
      * persistencia del thread id).
+     */
+    /**
+     * @return array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, thread_id: ?string, thread_established: bool, approvals: array<string, array{rpc_id: int|string, amendment: array<string, mixed>|null, at: float}>, pending_turns: list<string>, thinking: array<string, string>, agent: Agent}
      */
     protected function newSessionState(Agent $agent, string $dir, int $offset): array
     {
@@ -107,7 +116,7 @@ class CodexAdapter extends StdioRpcAdapter
     }
 
     /**
-     * @param  array<string, mixed>  $session
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, thread_id: ?string, thread_established: bool, approvals: array<string, array{rpc_id: int|string, amendment: array<string, mixed>|null, at: float}>, pending_turns: list<string>, thinking: array<string, string>, agent: Agent}  $session
      */
     protected function writeStartupSequence(Agent $agent, array &$session): void
     {
@@ -137,7 +146,12 @@ class CodexAdapter extends StdioRpcAdapter
         $session['thread_established'] = true;
     }
 
-    /** `thread/resume` si hay hilo conocido; `thread/start` si no. */
+    /**
+     * `thread/resume` si hay hilo conocido; `thread/start` si no.
+     *
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, thread_id: ?string, thread_established: bool, approvals: array<string, array{rpc_id: int|string, amendment: array<string, mixed>|null, at: float}>, pending_turns: list<string>, thinking: array<string, string>, agent: Agent}  $session
+     * @return array<string, mixed>
+     */
     protected function threadPayload(Agent $agent, array $session): array
     {
         $threadId = $session['thread_id'] ?? null;
@@ -199,7 +213,10 @@ class CodexAdapter extends StdioRpcAdapter
             // Hilo todavia por establecer (arranque): cola durable que el
             // bridge emite cuando el hilo exista (fix-bridge-cross-process-
             // seams: el pending_turns en memoria era invisible entre procesos).
-            $this->docker->turnsAppend($agent->id, json_encode(['kind' => 'turn', 'content' => $content]));
+            $encoded = json_encode(['kind' => 'turn', 'content' => $content]);
+            if ($encoded !== false) {
+                $this->docker->turnsAppend($agent->id, $encoded);
+            }
 
             return;
         }
@@ -230,7 +247,11 @@ class CodexAdapter extends StdioRpcAdapter
         $this->write($agent, $this->turnPayload($agent, (string) $session['thread_id'], $content));
     }
 
-    /** Params de un `turn/start` con hilo conocido. */
+    /**
+     * Params de un `turn/start` con hilo conocido.
+     *
+     * @return array<string, mixed>
+     */
     protected function turnPayload(Agent $agent, string $threadId, string $content): array
     {
         return [
@@ -407,16 +428,17 @@ class CodexAdapter extends StdioRpcAdapter
                 return [];
 
             case 'turn/started':
-                $runId = $params['turn']['id'] ?? $runId;
-                $this->sessions[$agentId]['run_id'] = $runId;
-                $this->sessions[$agentId]['thinking'] = [];
+                $runId = isset($params['turn']['id']) && is_scalar($params['turn']['id']) ? (string) $params['turn']['id'] : $runId;
+                $session = &$this->sessions[$agentId];
+                $session['run_id'] = $runId;
+                $session['thinking'] = [];
                 $out[] = AgentEvent::runStart((string) ($runId ?? 'run'));
                 $out[] = AgentEvent::statusChange('working');
                 break;
 
             case 'turn/completed':
                 $turn = (array) ($params['turn'] ?? []);
-                $runId = $turn['id'] ?? $runId;
+                $runId = isset($turn['id']) && is_scalar($turn['id']) ? (string) $turn['id'] : $runId;
                 $error = $turn['error'] ?? null;
                 // Razonamiento residual tras el ULTIMO mensaje del turno
                 // (el que no se adjunto a ningun final): se emite como final
@@ -426,7 +448,10 @@ class CodexAdapter extends StdioRpcAdapter
                 }
                 $out[] = AgentEvent::runEnd((string) ($runId ?? 'run'), $error === null);
                 if ($error !== null) {
-                    $out[] = AgentEvent::error(is_string($error) ? $error : json_encode($error));
+                    $encoded = is_string($error) ? $error : json_encode($error);
+                    if (is_string($encoded)) {
+                        $out[] = AgentEvent::error($encoded);
+                    }
                 }
                 $out[] = AgentEvent::statusChange('idle');
                 $this->sessions[$agentId]['run_id'] = null;

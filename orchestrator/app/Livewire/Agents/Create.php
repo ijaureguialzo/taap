@@ -153,7 +153,7 @@ class Create extends Component
             'description' => ['nullable', 'string', 'max:500'],
             'runtime' => ['required', Rule::in(AgentRuntime::supported())],
             'model_id' => ['required', 'exists:models,id', function (string $attribute, mixed $value, \Closure $fail) {
-                $model = Model::with('provider')->find($value);
+                $model = Model::with('provider')->find((int) $value);
                 if (! $model) {
                     $fail(__('agents.model_incompatible_format'));
 

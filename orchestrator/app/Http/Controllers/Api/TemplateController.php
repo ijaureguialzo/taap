@@ -112,6 +112,9 @@ class TemplateController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function payload(AgentTemplate $t): array
     {
         return [

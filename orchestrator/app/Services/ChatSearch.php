@@ -35,13 +35,13 @@ class ChatSearch
 
         $paginator = $base->paginate($perPage, ['*'], 'page', $page);
 
-        $messages = collect($paginator->items())->map(fn (ChatMessage $m) => [
+        $messages = array_values(collect($paginator->items())->map(fn (ChatMessage $m) => [
             'id' => $m->id,
             'agent_id' => $m->agent_id,
             'author' => $m->author,
             'content' => $m->content,
             'created_at' => $m->created_at?->toIso8601String(),
-        ])->values()->all();
+        ])->all());
 
         return [
             'data' => $messages,
@@ -52,13 +52,17 @@ class ChatSearch
         ];
     }
 
-    /** Exportación completa (Markdown o JSON) de la historia de mensajes. */
+    /**
+     * Exportación completa (Markdown o JSON) de la historia de mensajes.
+     *
+     * @return array<string, mixed>
+     */
     public function export(int $agentId, string $format): array
     {
         $messages = ChatMessage::where('agent_id', $agentId)->orderBy('created_at')->get();
 
         if ($format === 'md') {
-            $lines = ['# '.($messages->first()?->agent?->name ?? 'chat')];
+            $lines = ['# '.($messages->first()?->agent->name ?? 'chat')];
             $lines[] = '';
             $lines[] = 'Exportado '.now()->toIso8601String().' — '.count($messages).' mensajes';
             $lines[] = '';

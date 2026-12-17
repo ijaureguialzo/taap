@@ -44,6 +44,11 @@ use Symfony\Component\Process\Process;
  */
 class OpenCodeAdapter extends StdioRpcAdapter
 {
+    /**
+     * @var array<int, array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, agent_id: int, agent: Agent, session_id: ?string, approvals: array<string, array{at: float, request_id: string}>, parts: array<string, array<string, string>>, thinking_parts: array<string, array<string, string>>, part_types: array<string, string>, msg_roles: array<string, string>, tool_seen: array<string, string>, tool_parts: array<string, array<string, string>>, closed_msgs: array<string, bool>, user_msgs_seen: array<string, bool>, user_msgs_during_run: int, last_status: ?string, permissions_synced: bool}>
+     */
+    protected array $sessions = [];
+
     public function __construct(
         DockerClient $docker,
         EventSink $sink,
@@ -75,7 +80,7 @@ class OpenCodeAdapter extends StdioRpcAdapter
     }
 
     /**
-     * @return array{reader: ?ProcessStreams, writer: null, dir: string, container_id: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, session_id: ?string, approvals: array, parts: array, thinking_parts: array, part_types: array, msg_roles: array, tool_seen: array, tool_parts: array, closed_msgs: array, user_msgs_seen: array, user_msgs_during_run: int}
+     * @return array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, agent_id: int, agent: Agent, session_id: ?string, approvals: array<string, array{at: float, request_id: string}>, parts: array<string, array<string, string>>, thinking_parts: array<string, array<string, string>>, part_types: array<string, string>, msg_roles: array<string, string>, tool_seen: array<string, string>, tool_parts: array<string, array<string, string>>, closed_msgs: array<string, bool>, user_msgs_seen: array<string, bool>, user_msgs_during_run: int, last_status: ?string, permissions_synced: bool}
      */
     protected function newSessionState(Agent $agent, string $dir, int $offset): array
     {
@@ -130,7 +135,7 @@ class OpenCodeAdapter extends StdioRpcAdapter
      * curl -sN …; sleep 1; done` re-arranca solo tras cada EOF (colgaduras
      * del servidor); el watchdog de la base lo re-spawnea si muere.
      *
-     * @param  array{reader: ?ProcessStreams, writer: null, dir: string, container_id: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, session_id: ?string, approvals: array, parts: array}  $session
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, ...}  $session
      */
     protected function spawnCoprocesses(string $containerName, array &$session): void
     {
@@ -152,11 +157,18 @@ class OpenCodeAdapter extends StdioRpcAdapter
         $session['writer'] = null;
     }
 
-    /** Puerto del servidor opencode (registro). */
+    /**
+     * Puerto del servidor opencode (registro).
+     *
+     * @param  array{agent?: ?Agent}|null  $session
+     */
     protected function port(?array $session = null): int
     {
         $agent = $session['agent'] ?? null;
-        $port = $agent?->runtime?->registry()['api_port'] ?? 4096;
+        if (! $agent instanceof Agent) {
+            return 4096;
+        }
+        $port = $agent->runtime?->registry()['api_port'] ?? 4096;
 
         return (int) $port;
     }
@@ -173,7 +185,6 @@ class OpenCodeAdapter extends StdioRpcAdapter
         try {
             match ($command['type'] ?? '') {
                 'health' => $this->http($agent, 'GET', '/api/health'),
-                'health' => $this->http($agent, 'GET', '/api/health', null, 5),
                 'session.create' => $this->http($agent, 'POST', '/session', $command['body'] ?? []),
                 'session.get' => $this->http($agent, 'GET', '/session/'.$command['session_id']),
                 'session.model' => $this->http($agent, 'POST', '/api/session/'.$command['session_id'].'/model', $command['body'] ?? []),
@@ -204,6 +215,7 @@ class OpenCodeAdapter extends StdioRpcAdapter
 
         $url = $this->baseUrl($agent).$path;
         $last = null;
+        $response = null;
 
         // Tras un restart, `opencode serve` tarda unos segundos en volver a
         // bindar el puerto: reintenta los fallos de conexion (CURL 7/28).
@@ -221,8 +233,8 @@ class OpenCodeAdapter extends StdioRpcAdapter
             }
         }
 
-        if (isset($last) && ! isset($response)) {
-            throw $last;
+        if ($response === null) {
+            throw $last ?? new \RuntimeException('HTTP '.$method.' '.$path.' sin respuesta');
         }
 
         return $this->decodeResponse($response->status(), (string) $response->body(), $method, $path);
@@ -237,15 +249,17 @@ class OpenCodeAdapter extends StdioRpcAdapter
      * forward de host y al nombre/IP del contenedor.
      *
      * @param  array<string, mixed>|null  $body
+     * @return array<string, mixed>|null
      */
     protected function httpViaExec(Agent $agent, string $method, string $path, ?array $body = null, int $timeout = 15): ?array
     {
         $port = $agent->runtime?->registry()['api_port'] ?? 4096;
         $url = 'http://127.0.0.1:'.$port.$path;
 
-        $args = ['docker', 'exec', $agent->container_name, 'curl', '-s', '-o', '-', '-w', '%{http_code}', '--max-time', (string) max(1, $timeout - 2), '-H', 'content-type: application/json'];
+        $args = ['docker', 'exec', (string) $agent->container_name, 'curl', '-s', '-o', '-', '-w', '%{http_code}', '--max-time', (string) max(1, $timeout - 2), '-H', 'content-type: application/json'];
         if ($method === 'POST') {
-            $args = array_merge($args, ['-X', 'POST', '-d', json_encode($body ?? [])]);
+            $payload = json_encode($body ?? []);
+            $args = array_merge($args, ['-X', 'POST', '-d', $payload === false ? '{}' : $payload]);
         }
         $args[] = $url;
 
@@ -269,6 +283,8 @@ class OpenCodeAdapter extends StdioRpcAdapter
 
     /**
      * 2xx/404 devuelven el JSON (o null); el resto lanza.
+     *
+     * @return array<string, mixed>|null
      */
     protected function decodeResponse(int $status, string $bodyText, string $method, string $path): ?array
     {
@@ -424,7 +440,10 @@ class OpenCodeAdapter extends StdioRpcAdapter
         // stream en OTRO proceso) lo adopta para correlacionar el final.
         // (Tras asegurar la sesion: si fallara, el run muere aqui y el id
         // no debe contaminar la correlacion del siguiente turno.)
-        $this->docker->turnsAppend($agent->id, json_encode(['kind' => 'run', 'run_id' => $runId]));
+        $encoded = json_encode(['kind' => 'run', 'run_id' => $runId]);
+        if ($encoded !== false) {
+            $this->docker->turnsAppend($agent->id, $encoded);
+        }
 
         $session = &$this->sessions[$agent->id];
         $session['run_id'] = $runId;
@@ -457,6 +476,9 @@ class OpenCodeAdapter extends StdioRpcAdapter
      * vuelo: si ya hay run_id en memoria, el run en cola es el siguiente
      * (prompt encolado) y se deja para su propio busy.
      */
+    /**
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, agent_id: int, agent: Agent, session_id: ?string, approvals: array<string, array{at: float, request_id: string}>, parts: array<string, array<string, string>>, thinking_parts: array<string, array<string, string>>, part_types: array<string, string>, msg_roles: array<string, string>, tool_seen: array<string, string>, tool_parts: array<string, array<string, string>>, closed_msgs: array<string, bool>, user_msgs_seen: array<string, bool>, user_msgs_during_run: int, last_status: ?string, permissions_synced: bool}  $session
+     */
     protected function adoptRunId(int $agentId, array &$session): ?string
     {
         if (($session['run_id'] ?? null) !== null) {
@@ -485,6 +507,9 @@ class OpenCodeAdapter extends StdioRpcAdapter
      * cero el contador de prompts pendientes del batch. Cada vez que un run
      * COMIENZA (adopción de la cola, generación, ...) el contador vuelve a
      * cero: solo un user NUEVO durante el run marca un batch.
+     */
+    /**
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, agent_id: int, agent: Agent, session_id: ?string, approvals: array<string, array{at: float, request_id: string}>, parts: array<string, array<string, string>>, thinking_parts: array<string, array<string, string>>, part_types: array<string, string>, msg_roles: array<string, string>, tool_seen: array<string, string>, tool_parts: array<string, array<string, string>>, closed_msgs: array<string, bool>, user_msgs_seen: array<string, bool>, user_msgs_during_run: int, last_status: ?string, permissions_synced: bool}  $session
      */
     protected function activateRun(array &$session, string $runId): void
     {
@@ -882,7 +907,11 @@ class OpenCodeAdapter extends StdioRpcAdapter
         return $out;
     }
 
-    /** Emite `statusChange` solo si el status cambio (dedupe del stream). */
+    /**
+     * Emite `statusChange` solo si el status cambio (dedupe del stream).
+     *
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, agent_id: int, agent: Agent, session_id: ?string, approvals: array<string, array{at: float, request_id: string}>, parts: array<string, array<string, string>>, thinking_parts: array<string, array<string, string>>, part_types: array<string, string>, msg_roles: array<string, string>, tool_seen: array<string, string>, tool_parts: array<string, array<string, string>>, closed_msgs: array<string, bool>, user_msgs_seen: array<string, bool>, user_msgs_during_run: int, last_status: ?string, permissions_synced: bool}  $session
+     */
     protected function emitStatus(array &$session, string $status): ?AgentEvent
     {
         if (($session['last_status'] ?? null) !== $status) {
@@ -908,6 +937,7 @@ class OpenCodeAdapter extends StdioRpcAdapter
      * se conserva el estado (run, buffers, user_msgs_during_run) para que
      * el turno siguiente cierre con su propio run.
      *
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, agent_id: int, agent: Agent, session_id: ?string, approvals: array<string, array{at: float, request_id: string}>, parts: array<string, array<string, string>>, thinking_parts: array<string, array<string, string>>, part_types: array<string, string>, msg_roles: array<string, string>, tool_seen: array<string, string>, tool_parts: array<string, array<string, string>>, closed_msgs: array<string, bool>, user_msgs_seen: array<string, bool>, user_msgs_during_run: int, last_status: ?string, permissions_synced: bool}  $session
      * @return list<AgentEvent>
      */
     protected function finishTurn(array &$session): array
@@ -1019,6 +1049,7 @@ class OpenCodeAdapter extends StdioRpcAdapter
      * un batch de prompt_async en bateria (el stream emite un par busy→idle
      * POR TURNO, no uno por batch).
      *
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, agent_id: int, agent: Agent, session_id: ?string, approvals: array<string, array{at: float, request_id: string}>, parts: array<string, array<string, string>>, thinking_parts: array<string, array<string, string>>, part_types: array<string, string>, msg_roles: array<string, string>, tool_seen: array<string, string>, tool_parts: array<string, array<string, string>>, closed_msgs: array<string, bool>, user_msgs_seen: array<string, bool>, user_msgs_during_run: int, last_status: ?string, permissions_synced: bool}  $session
      * @return list<AgentEvent>
      */
     protected function finishMessage(int $agentId, array &$session, string $messageID): array
@@ -1069,6 +1100,9 @@ class OpenCodeAdapter extends StdioRpcAdapter
     /**
      * Limpia los buffers de un mensaje de asistente (4.3): texto,
      * razonamiento, herramientas y los markers de dedupe de sus partes.
+     */
+    /**
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, agent_id: int, agent: Agent, session_id: ?string, approvals: array<string, array{at: float, request_id: string}>, parts: array<string, array<string, string>>, thinking_parts: array<string, array<string, string>>, part_types: array<string, string>, msg_roles: array<string, string>, tool_seen: array<string, string>, tool_parts: array<string, array<string, string>>, closed_msgs: array<string, bool>, user_msgs_seen: array<string, bool>, user_msgs_during_run: int, last_status: ?string, permissions_synced: bool}  $session
      */
     protected function clearMessageBuffers(array &$session, string $messageID): void
     {
@@ -1139,6 +1173,9 @@ class OpenCodeAdapter extends StdioRpcAdapter
     }
 
     /** Tras cada (re)attach, la ventana de stream se re-sincroniza una vez. */
+    /**
+     * @param  array{reader: ?ProcessStreams, writer: ?ProcessStreams, dir: string, container_id: ?string, started_at: ?string, offset: int, buffer: string, lastOutChange: float, run_id: ?string, agent_id: int, agent: Agent, session_id: ?string, approvals: array<string, array{at: float, request_id: string}>, parts: array<string, array<string, string>>, thinking_parts: array<string, array<string, string>>, part_types: array<string, string>, msg_roles: array<string, string>, tool_seen: array<string, string>, tool_parts: array<string, array<string, string>>, closed_msgs: array<string, bool>, user_msgs_seen: array<string, bool>, user_msgs_during_run: int, last_status: ?string, permissions_synced: bool}  $session
+     */
     protected function needsPermissionSync(array $session): bool
     {
         return empty($session['permissions_synced']);

@@ -104,7 +104,11 @@ class FileController extends Controller
 
         /** @var UploadedFile $file */
         $file = $request->file('file');
-        $meta = $this->fs->upload($request->user(), $data['path'], (string) $file->getClientOriginalName(), fopen($file->getPathname(), 'rb'));
+        $stream = fopen($file->getPathname(), 'rb');
+        if ($stream === false) {
+            throw new FileSystemException(500, 'No se pudo abrir el fichero subido');
+        }
+        $meta = $this->fs->upload($request->user(), $data['path'], (string) $file->getClientOriginalName(), $stream);
 
         return response()->json($meta, 201);
     }

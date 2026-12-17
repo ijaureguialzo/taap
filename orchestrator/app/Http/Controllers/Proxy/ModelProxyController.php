@@ -627,8 +627,7 @@ class ModelProxyController extends Controller
 
             if (array_key_exists('properties', $tool['input_schema'])
                 && (! is_array($tool['input_schema']['properties'])
-                    || $tool['input_schema']['properties'] === []
-                    || $tool['input_schema']['properties'] === null)) {
+                    || $tool['input_schema']['properties'] === [])) {
                 $tool['input_schema']['properties'] = new \stdClass;
             }
         }

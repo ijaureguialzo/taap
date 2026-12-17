@@ -231,7 +231,10 @@ class FilesystemService
         // Existent: se sigue el ultimo componente (symlink o entidad) y se
         // re-contiene el destino.
         $real = $follow ? realpath($physical) : false;
-        if ($follow && $real !== false && $real !== $base && ! str_starts_with($real, $base.'/')) {
+        if ($follow && $real === false) {
+            return null; // inexistente o inaccesible: fuera
+        }
+        if ($follow && $real !== $base && ! str_starts_with($real, $base.'/')) {
             return null; // el enlace apunta fuera de la raiz del sujeto
         }
 
@@ -246,7 +249,7 @@ class FilesystemService
      * (dir si apuntan a dir) pero no se siguen: navegar a uno que salga de
      * la raiz del sujeto -> 404 (resolve, design D6).
      *
-     * @return array{path: string, entries: list<array{name: string, type: string, size: int, mtime: string}>}
+     * @return array{path: string, entries: list<array{name: string, type: string, size: int, mtime: string, owner?: ?string}>}
      *
      * @throws FileSystemException 404 inexistente/no directorio/fuera
      */

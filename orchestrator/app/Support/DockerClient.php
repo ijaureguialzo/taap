@@ -30,7 +30,8 @@ class DockerClient
      *               volumes?: list<string>, env?: array<string, string>,
      *               restart?: ?string, labels?: array<string, string>,
      *               cmd?: list<string>, openStdin?: bool, tty?: bool,
-     *               readonly?: bool, tmpfs?: list<string>,
+     *               readonly?: bool, tmpfs?: list<string>, ports?: list<string>,
+     *               extraHosts?: list<string>,
      *               cpu?: float|int|null, memory?: string|null}  $spec
      */
     public function createContainer(array $spec): string
@@ -60,7 +61,7 @@ class DockerClient
             $args[] = "{$key}={$value}";
         }
 
-        if ($spec['cpu'] !== null && $spec['cpu'] !== '') {
+        if (($spec['cpu'] ?? null) !== null && $spec['cpu'] !== '') {
             $args[] = '--cpus';
             $args[] = (string) $spec['cpu'];
         }
@@ -186,33 +187,41 @@ class DockerClient
     /**
      * Mounts del contenedor (binds/volumenes; sin tmpfs):
      * [['source' => ..., 'dest' => ..., 'rw' => bool], ...].
+     *
+     * @return list<array{source: string, dest: string, rw: bool}>
      */
     public function mounts(string $name): array
     {
         $info = $this->inspect($name);
-        if ($info === null) {
+        if (! is_array($info)) {
             return [];
         }
 
         // `docker inspect` devuelve una lista JSON aunque sea un solo nombre
-        if (isset($info[0])) {
+        if (isset($info[0]) && is_array($info[0])) {
             $info = $info[0];
         }
 
-        return collect($info['Mounts'] ?? [])
+        $mounts = $info['Mounts'] ?? [];
+        if (! is_array($mounts)) {
+            return [];
+        }
+
+        return array_values(collect($mounts)
             ->map(fn (array $m) => [
                 'source' => (string) ($m['Source'] ?? ''),
                 'dest' => (string) ($m['Destination'] ?? ''),
                 'rw' => (bool) ($m['RW'] ?? true),
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
      * Límites actuales del contenedor (agent-resource-limits):
-     * [['nanoCpus' => int, 'memory' => int]] o `null` si la inspección falla.
+     * `[['nanoCpus' => int, 'memory' => int]]` o `null` si la inspección falla.
      * `memory` en bytes (0 = sin límite), `nanoCpus` en nanocores (0 = sin límite).
+     *
+     * @return array{nanoCpus: int, memory: int}|null
      */
     public function resourceLimits(string $name): ?array
     {

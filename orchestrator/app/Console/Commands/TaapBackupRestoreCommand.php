@@ -30,7 +30,8 @@ class TaapBackupRestoreCommand extends Command
             return self::FAILURE;
         }
 
-        $manifest = json_decode(file_get_contents($bundleDir.'/manifest.json'), true);
+        $manifestJson = file_get_contents($bundleDir.'/manifest.json');
+        $manifest = $manifestJson === false ? null : json_decode($manifestJson, true);
         if (! is_array($manifest) || empty($manifest['parts'])) {
             $this->error('manifest.json inválido');
 
@@ -55,7 +56,7 @@ class TaapBackupRestoreCommand extends Command
             }
 
             $sha = hash_file('sha256', $file);
-            if (! hash_equals($part['sha256'], $sha)) {
+            if ($sha === false || ! hash_equals((string) $part['sha256'], $sha)) {
                 $this->error("Hash sha256 inválido en {$part['file']} — bundle corrupto");
 
                 return self::FAILURE;

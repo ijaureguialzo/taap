@@ -349,7 +349,7 @@ class ConfigRenderer
                 'Authorization' => 'Bearer '.($token ?? ''),
             ],
         ];
-        File::put($dir.'/data/mcp.json', json_encode(['mcpServers' => $mcpServers === [] ? new \stdClass : $mcpServers], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
+        File::put($dir.'/data/mcp.json', json_encode(['mcpServers' => $mcpServers], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
 
         // /data/extensions/taap-web-guard.ts -> bot-detection (reescribe
         // el resultado de un challenge anti-bot por un mensaje claro).
@@ -449,9 +449,7 @@ class ConfigRenderer
             ],
         ];
 
-        if ($servers) {
-            $yaml .= "\nmcp_servers:\n".$this->yamlBlock($servers, 2)."\n";
-        }
+        $yaml .= "\nmcp_servers:\n".$this->yamlBlock($servers, 2)."\n";
 
         // El terminal hereda el propio contenedor (la aislacion la da Docker)
         $yaml .= "terminal:\n  backend: local\n";
@@ -508,7 +506,7 @@ class ConfigRenderer
             'anthropic_base_url' => $proxy,
             'anthropic_api_key' => $token,
             'system_prompt' => $this->promptWithFs($agent),
-            'mcp_servers' => $mcpServers === [] ? new \stdClass : $mcpServers,
+            'mcp_servers' => $mcpServers,
             'workdir' => '/workspace',
             'state_file' => '/data/session-state.json',
         ];
@@ -562,6 +560,9 @@ class ConfigRenderer
      * Wire `responses`: el provider custom apunta al Model Proxy con /v1
      * (codex llama a /v1/responses; el proxy lo sirve como passthrough —
      * el wire `chat` fue eliminado de codex en 0.128: no existe).
+     */
+    /**
+     * @return list<string>
      */
     protected function renderCodex(Agent $agent, string $dir, ?string $token, ?Model $model, string $orchestrator): array
     {
@@ -643,7 +644,7 @@ class ConfigRenderer
                 $args[] = 'mcp_servers.'.$name.'.args='.json_encode(array_values($server->args ?? []), JSON_UNESCAPED_SLASHES);
                 if (! empty($server->env)) {
                     $args[] = '-c';
-                    $envPairs = collect($server->env)->mapWithKeys(fn ($v, $k) => $k.'="'.$v.'"')->implode(' ');
+                    $envPairs = collect($server->env)->map(fn ($v, $k) => $k.'="'.$v.'"')->implode(' ');
                     $args[] = 'mcp_servers.'.$name.'.env={'.$envPairs.'}';
                 }
             }
@@ -680,6 +681,9 @@ class ConfigRenderer
      * (spike: un modelo no resolvable se admite en silencio y no llama al
      * proveedor), de ahi re-renderizar + reiniciar al cambiarlo.
      */
+    /**
+     * @return list<string>
+     */
     protected function renderOpenCode(Agent $agent, string $dir, ?string $token, ?Model $model, string $orchestrator): array
     {
         $config = $agent->config ?? [];
@@ -688,7 +692,7 @@ class ConfigRenderer
         //   openai-compatible llama a <base>/chat/completions
         //   @ai-sdk/anthropic   llama a <base>/messages
         // (ambas rutas las sirve el Model Proxy; verificado en el spike).
-        $providerType = $model?->provider?->type ?? 'openai';
+        $providerType = $model?->provider->type ?? 'openai';
         $proxy = $orchestrator.$agent->modelProxyUrl().'/v1';
         $provider = match ($providerType) {
             'anthropic' => [
@@ -785,10 +789,10 @@ class ConfigRenderer
 
         $opencode = [
             '$schema' => 'https://opencode.ai/config.json',
-            'model' => 'taap/'.($model?->model_id ?? ''),
+            'model' => 'taap/'.($model === null ? '' : $model->model_id),
             'provider' => ['taap' => $provider],
             'permission' => $permission,
-            'mcp' => $mcp === [] ? new \stdClass : $mcp,
+            'mcp' => $mcp,
         ];
         if ($prompt = $this->promptWithFs($agent)) {
             $opencode['instructions'] = $prompt;

@@ -32,6 +32,7 @@ class TemplateValidator
      * @param  string|null  $memory  Límite memoria (nullable).
      * @param  int  $ownerId  Propietario de la plantilla.
      * @param  int|null  $ignoreId  Id de la plantilla en edición (único por owner).
+     * @return array<string, mixed>
      */
     public function validate(
         string $name,

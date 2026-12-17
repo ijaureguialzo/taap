@@ -305,11 +305,11 @@ class AgentController extends Controller
             return; // runtime invalido: su propia regla ya reporta el error
         }
 
-        $model = Model::with('provider')->find($modelId);
+        $model = Model::with('provider')->find((int) $modelId);
 
         if (! $model?->isCompatibleWith($runtime)) {
             $fail(__('agents.model_format_mismatch', [
-                'format' => $model?->provider?->type ?? '?',
+                'format' => $model === null || $model->provider === null ? '?' : $model->provider->type,
                 'runtime' => $runtime->label(),
             ]));
         }
@@ -354,6 +354,8 @@ class AgentController extends Controller
      * ¿La lista de carpetas del payload difiere de la actual? (mismo path +
      * modo, sin orden). Permite evitar sync + restart cuando el payload es
      * idéntico.
+     *
+     * @param  list<array{path: string, mode: string}>|null  $fsMounts
      */
     protected function fsMountsDiffer(Agent $agent, ?array $fsMounts): bool
     {
@@ -374,6 +376,8 @@ class AgentController extends Controller
     /**
      * Sincroniza agent_fs_mounts con el payload recibido (null = no toca;
      * [] = borra todos). path canonico desde la raiz del arbol + modo.
+     *
+     * @param  list<array{path: string, mode: string}>|null  $fsMounts
      */
     protected function syncFsMounts(Agent $agent, ?array $fsMounts): void
     {
@@ -391,6 +395,9 @@ class AgentController extends Controller
         $agent->unsetRelation('fsMounts');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function payload(Agent $agent, bool $full = false): array
     {
         $data = [

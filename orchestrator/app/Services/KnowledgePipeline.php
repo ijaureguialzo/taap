@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\KnowledgeBaseFile;
 use App\Models\Model;
+use App\Models\ModelProvider;
 use App\Support\EmbeddingSchema;
 use App\Support\Settings;
 use Illuminate\Support\Facades\DB;
@@ -141,7 +142,7 @@ class KnowledgePipeline
         ])->orderBy('id')->get();
 
         foreach ($files as $file) {
-            $kbDir = $kbRoot.'/'.$file->knowledgeBase?->slug;
+            $kbDir = $kbRoot.'/'.($file->knowledgeBase !== null ? $file->knowledgeBase->slug : 'unknown');
             $derived = $kbDir.'/'.$this->derivedName($file).'.md';
 
             if (! is_file($derived)) {
@@ -198,7 +199,7 @@ class KnowledgePipeline
 
     protected function kbSlug(KnowledgeBaseFile $file): string
     {
-        return $file->knowledgeBase?->slug ?? 'unknown';
+        return $file->knowledgeBase !== null ? $file->knowledgeBase->slug : 'unknown';
     }
 
     protected function writeDerivedMarkdown(string $path, string $content): void
@@ -245,6 +246,7 @@ class KnowledgePipeline
     }
 
     /**
+     * @param  array<float>|null  $embedding
      * @return array<string, mixed>
      */
     protected function chunkData(string $content, int $ord, KnowledgeBaseFile $file, ?array $embedding): array

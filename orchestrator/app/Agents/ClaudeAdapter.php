@@ -126,7 +126,8 @@ class ClaudeAdapter extends StdioRpcAdapter
     protected function normalize(array $event, int $agentId): array
     {
         if (($event['protocol'] ?? null) !== self::PROTOCOL) {
-            Log::debug('Claude: evento sin version v1, descartado: '.substr(json_encode($event), 0, 200));
+            $encoded = json_encode($event);
+            Log::debug('Claude: evento sin version v1, descartado: '.($encoded === false ? '' : substr($encoded, 0, 200)));
 
             return [];
         }
@@ -157,7 +158,7 @@ class ClaudeAdapter extends StdioRpcAdapter
                 $runId,
                 (string) ($p['id'] ?? ''),
                 (string) ($p['prompt'] ?? ''),
-                (array) ($p['options'] ?? []),
+                $this->normalizeApprovalOptions($p['options'] ?? []),
                 isset($p['command']) && is_string($p['command']) ? $p['command'] : null,
                 isset($p['grant_key']) && is_string($p['grant_key']) ? $p['grant_key'] : null,
                 isset($p['display']) && is_string($p['display']) ? $p['display'] : null,
@@ -174,6 +175,24 @@ class ClaudeAdapter extends StdioRpcAdapter
         }
 
         return [$factory];
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    protected function normalizeApprovalOptions(mixed $options): array
+    {
+        $out = [];
+        foreach ((array) $options as $opt) {
+            if (is_array($opt) && isset($opt['value'])) {
+                $out[] = [
+                    'value' => (string) $opt['value'],
+                    'label' => (string) ($opt['label'] ?? $opt['value']),
+                ];
+            }
+        }
+
+        return $out;
     }
 
     protected function parseAt(string $iso): ?\DateTimeImmutable

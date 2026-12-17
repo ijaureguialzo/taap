@@ -6,6 +6,7 @@ use Database\Factories\KnowledgeBaseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
@@ -67,9 +68,9 @@ class KnowledgeBase extends Model
     }
 
     /**
-     * @return HasMany<Agent, $this> (a través de agent_knowledge_bases).
+     * @return BelongsToMany<Agent, $this> (a través de agent_knowledge_bases).
      */
-    public function agents(): HasMany
+    public function agents(): BelongsToMany
     {
         return $this->belongsToMany(Agent::class, 'agent_knowledge_bases', 'knowledge_base_id', 'agent_id');
     }
@@ -103,7 +104,7 @@ class KnowledgeBase extends Model
     {
         static::creating(function (KnowledgeBase $kb) {
             if (blank($kb->slug)) {
-                $taken = static::whereKeyNot($kb->id)->whereNotNull('slug')->pluck('slug')->all();
+                $taken = array_values(static::whereKeyNot($kb->id)->whereNotNull('slug')->pluck('slug')->all());
                 $kb->slug = static::resolveSlug((string) $kb->name, $taken);
             }
         });
@@ -116,6 +117,9 @@ class KnowledgeBase extends Model
         return $slug !== '' ? $slug : 'kb';
     }
 
+    /**
+     * @param  list<string>  $taken
+     */
     public static function resolveSlug(string $name, array $taken): string
     {
         $base = static::slugifyName($name);

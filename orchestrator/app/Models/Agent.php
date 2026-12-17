@@ -25,6 +25,8 @@ class Agent extends Model
      *
      * @property-read AgentToken|null $token
      * @property-read \App\Models\Model|null $model
+     * @property-read AgentRuntime $runtime
+     * @property-read AgentStatus $status
      */
     /** @use HasFactory<AgentFactory> */
     use HasFactory;
@@ -171,7 +173,7 @@ class Agent extends Model
     {
         static::creating(function (Agent $agent) {
             if (blank($agent->slug)) {
-                $taken = static::whereKeyNot($agent->id)->whereNotNull('slug')->pluck('slug')->all();
+                $taken = array_values(static::whereKeyNot($agent->id)->whereNotNull('slug')->pluck('slug')->all());
                 $agent->slug = static::resolveSlug((string) $agent->name, $taken);
             }
         });
@@ -190,6 +192,8 @@ class Agent extends Model
 
     /**
      * Slug desambiguado contra los slugs existentes: `pi`, `pi-2`, `pi-3`...
+     *
+     * @param  list<string>  $taken
      */
     public static function resolveSlug(string $name, array $taken): string
     {

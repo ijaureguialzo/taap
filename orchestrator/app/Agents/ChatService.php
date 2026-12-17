@@ -124,7 +124,7 @@ class ChatService
             ->latest('occurred_at')
             ->first();
 
-        $payload = $row?->payload ?? [];
+        $payload = $row === null ? [] : $row->payload;
         $grantKey = $payload['grant_key'] ?? null;
         if (! is_string($grantKey) || $grantKey === '') {
             return;

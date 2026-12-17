@@ -59,10 +59,17 @@ class TaapBackupCommand extends Command
 
         foreach (['db' => $dbFile, 'fs_root' => $fsFile, 'agent_data' => $agentsFile, 'kb_originals' => $kbFile] as $name => $file) {
             $stat = stat($file);
+            if ($stat === false) {
+                throw new RuntimeException("No se pudo leer el archivo: {$file}");
+            }
+            $sha = hash_file('sha256', $file);
+            if ($sha === false) {
+                throw new RuntimeException("No se pudo calcular sha256 de: {$file}");
+            }
             $manifest['parts'][$name] = [
                 'file' => basename($file),
-                'size_bytes' => $stat['size'],
-                'sha256' => hash_file('sha256', $file),
+                'size_bytes' => (int) $stat['size'],
+                'sha256' => $sha,
             ];
         }
 

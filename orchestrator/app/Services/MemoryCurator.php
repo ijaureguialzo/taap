@@ -5,10 +5,11 @@ namespace App\Services;
 use App\Agents\AgentEvent;
 use App\Agents\EventSink;
 use App\Models\Agent;
-use App\Models\AgentEventRow;
+use App\Models\AgentEvent as ModelEvent;
 use App\Models\ChatMessage;
 use App\Models\Model;
 use App\Support\Settings;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -108,9 +109,9 @@ class MemoryCurator
     }
 
     /**
-     * @param  Collection<int, AgentEventRow>  $events
+     * @param  Collection<int, ModelEvent>  $events
      * @param  Collection<int, ChatMessage>  $messages
-     * @param  Carbon  $windowStart
+     * @param  Carbon|CarbonInterface  $windowStart
      */
     protected function buildPrompt(Agent $agent, $events, $messages, $windowStart): string
     {
@@ -165,7 +166,7 @@ class MemoryCurator
 
         $model = Model::find($modelId);
         if (! $model || ! $model->provider) {
-            Log::warning('TaapMemoryCurate: modelo del curador %s no disponible (agente %s)', $modelId, $agent->id);
+            Log::warning('TaapMemoryCurate: modelo del curador %s no disponible (agente %s)', [$modelId, $agent->id]);
 
             return null;
         }
@@ -239,6 +240,9 @@ class MemoryCurator
         }
     }
 
+    /**
+     * @param  ModelEvent|null  $event
+     */
     protected function messageOf($event): string
     {
         $payload = (array) ($event->payload ?? []);

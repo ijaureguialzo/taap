@@ -64,7 +64,7 @@ class AgentEvent
     }
 
     /**
-     * @param  array<string, mixed>  $options
+     * @param  list<array{value: string, label: string}>  $options
      * @param  string|null  $grantKey  Invocación exacta normalizada (D2); solo la emite el runtime si la soporta
      * @param  string|null  $display  Descripción legible guardada junto al grant
      */

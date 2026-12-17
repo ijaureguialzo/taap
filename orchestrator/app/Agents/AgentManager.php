@@ -57,10 +57,11 @@ class AgentManager
             // La DB es la fuente de verdad de las reservas (D2): un
             // contenedor Created no aparece en la red, pero su IP ya no
             // es libre para otro agente.
-            $reserved = Agent::whereKeyNot($agent->id)
+            $reserved = array_values(Agent::whereKeyNot($agent->id)
                 ->whereNotNull('ip')
                 ->pluck('ip')
-                ->all();
+                ->map(fn ($ip) => (string) $ip)
+                ->all());
             $agent->ip = $this->docker->allocateIp(
                 (string) config('taap.agents.network_internal'),
                 $reserved,
@@ -119,6 +120,9 @@ class AgentManager
      * Spec del contenedor a partir del estado actual (redes, env, mounts
      * ya renderizados). La creacion es siempre "recreate": stop + rm +
      * create + start (los mounts son fijos desde el create).
+     *
+     * @param  list<string>  $mounts
+     * @return array{agent_id: int, image: string, name: string, networks: list<array{name: string, ip?: ?string}>, volumes?: list<string>, env?: array<string, string>, restart?: ?string, labels?: array<string, string>, cmd?: list<string>, openStdin?: bool, tty?: bool, readonly?: bool, tmpfs?: list<string>, ports?: list<string>, extraHosts?: list<string>, cpu?: float|int|null, memory?: string|null}
      */
     protected function specFor(Agent $agent, array $mounts): array
     {
@@ -186,6 +190,8 @@ class AgentManager
     /**
      * stop + rm + create + start con la spec dada. La sesion NO se pierde:
      * vive en el volumen de datos (bind) y el id de sesion es estable.
+     *
+     * @param  array{agent_id: int, image: string, name: string, networks: list<array{name: string, ip?: ?string}>, volumes?: list<string>, env?: array<string, string>, restart?: ?string, labels?: array<string, string>, cmd?: list<string>, openStdin?: bool, tty?: bool, readonly?: bool, tmpfs?: list<string>, ports?: list<string>, extraHosts?: list<string>, cpu?: float|int|null, memory?: string|null}  $spec
      */
     protected function recreateContainer(Agent $agent, array $spec): void
     {

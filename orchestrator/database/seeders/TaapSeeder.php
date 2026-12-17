@@ -59,16 +59,16 @@ class TaapSeeder extends Seeder
         // Modelos configurados (name/ctx/max del estado actual)
         $models = [];
         foreach ([
-            ['provider' => $ollama, 'model_id' => 'qwen3.5:0.8b-mlx', 'name' => 'Qwen-3.5-8b-mlx'],
-            ['provider' => $splash, 'model_id' => 'mlx-community/Inkling-2-Mini-4bit', 'name' => 'Inkling-2-Mini-4bit'],
-            ['provider' => $embeddings, 'model_id' => 'qwen3-embedding:latest', 'name' => 'Qwen-3-embedding'],
+            ['provider' => $ollama, 'model_id' => 'qwen3.5:0.8b-mlx', 'name' => 'Qwen-3.5-8b-mlx', 'context_window' => null, 'max_tokens' => null],
+            ['provider' => $splash, 'model_id' => 'mlx-community/Inkling-2-Mini-4bit', 'name' => 'Inkling-2-Mini-4bit', 'context_window' => null, 'max_tokens' => null],
+            ['provider' => $embeddings, 'model_id' => 'qwen3-embedding:latest', 'name' => 'Qwen-3-embedding', 'context_window' => null, 'max_tokens' => null],
         ] as $data) {
             $models[$data['model_id']] = Model::firstOrCreate(
                 ['provider_id' => $data['provider']->id, 'model_id' => $data['model_id']],
                 [
                     'name' => $data['name'],
-                    'context_window' => $data['context_window'] ?? null,
-                    'max_tokens' => $data['max_tokens'] ?? null,
+                    'context_window' => $data['context_window'],
+                    'max_tokens' => $data['max_tokens'],
                 ]
             );
         }

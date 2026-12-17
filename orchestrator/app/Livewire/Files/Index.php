@@ -49,7 +49,7 @@ class Index extends Component
     /** @var string path virtual canónico del listado actual */
     public string $listingPath = '/';
 
-    /** @var list<array{name: string, type: string, size: int, mtime: string, target: string, owner: ?string}> */
+    /** @var list<array{name: string, type: string, size: int, mtime: string, target: string, owner?: ?string}> */
     public array $entries = [];
 
     /** @var ?string raiz fisica (solo admin; visualización en solo lectura) */
@@ -77,9 +77,9 @@ class Index extends Component
         try {
             $listing = app(FilesystemService::class)->list(auth()->user(), $path);
             $this->listingPath = $listing['path'];
-            $this->entries = collect($listing['entries'])
+            $this->entries = array_values(collect($listing['entries'])
                 ->map(fn (array $e) => $e + ['target' => $this->targetOf($e['name'])])
-                ->all();
+                ->all());
             $this->error = null;
         } catch (FileSystemException $e) {
             $this->error = $e->getMessage();
