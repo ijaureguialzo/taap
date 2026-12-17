@@ -373,6 +373,73 @@ class IndexTest extends TestCase
         $this->assertSame('Mi GPT curado', $existing->refresh()->name);
     }
 
+    public function test_check_flash_distinguishes_created_and_updated_models(): void
+    {
+        $p = $this->provider();
+        $existing = Model::factory()->create([
+            'provider_id' => $p->id,
+            'model_id' => 'gpt-4o',
+            'name' => 'Mi GPT curado',
+        ]);
+
+        Http::fake(['*' => Http::response(['data' => [
+            ['id' => 'gpt-4o', 'supported_parameters' => ['response_format']],
+            ['id' => 'gpt-4o-mini'],
+        ]], 200)]);
+
+        Livewire::test(Index::class)->call('check', $p->id)
+            ->assertSee('Conectado correctamente. 1 modelos nuevos descubiertos y 1 actualizados.');
+
+        $existing->refresh();
+        // Merge aditivo: la capability nueva se anade a las existentes
+        $this->assertSame(['decision'], $existing->capabilities);
+        $this->assertSame('Mi GPT curado', $existing->name);
+    }
+
+    public function test_check_flash_updated_only_models(): void
+    {
+        $p = $this->provider();
+        Model::factory()->create([
+            'provider_id' => $p->id,
+            'model_id' => 'gpt-4o',
+            'name' => 'Mi GPT curado',
+            'capabilities' => ['tools'],
+        ]);
+
+        Http::fake(['*' => Http::response(['data' => [
+            ['id' => 'gpt-4o', 'supported_parameters' => ['response_format']],
+        ]], 200)]);
+
+        Livewire::test(Index::class)->call('check', $p->id)
+            ->assertSee('Conectado correctamente. 1 modelos actualizados.');
+
+        $model = Model::where('provider_id', $p->id)->where('model_id', 'gpt-4o')->first();
+        $this->assertSame(['tools', 'decision'], $model->capabilities);
+    }
+
+    public function test_save_flash_distinguishes_created_and_updated_models(): void
+    {
+        $p = $this->provider();
+        Model::factory()->create([
+            'provider_id' => $p->id,
+            'model_id' => 'gpt-4o',
+            'name' => 'Mi GPT curado',
+        ]);
+
+        Http::fake(['*' => Http::response(['data' => [
+            ['id' => 'gpt-4o', 'supported_parameters' => ['response_format']],
+            ['id' => 'gpt-4o-mini'],
+        ]], 200)]);
+
+        Livewire::test(Index::class, [
+            'edit_id' => $p->id,
+            'name' => $p->name,
+            'type' => $p->type,
+            'base_url' => $p->base_url,
+        ])->call('save')
+            ->assertSee('Guardado. 1 modelos nuevos descubiertos y 1 actualizados.');
+    }
+
     public function test_probe_authenticates_anthropic_like_the_proxy(): void
     {
         $sent = [];

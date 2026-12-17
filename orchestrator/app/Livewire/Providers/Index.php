@@ -136,10 +136,8 @@ class Index extends Component
         if ($ok) {
             // Descubrimiento para todos los formatos (anthropic-model-
             // discovery D2): el data[] del sondeo tiene el mismo shape.
-            $created = $this->discoverModels($provider, $models ?? []);
-            session()->flash('success', $created > 0
-                ? __('providers.discovered', ['count' => $created])
-                : __('providers.saved'));
+            ['created' => $created, 'updated' => $updated] = $this->discoverModels($provider, $models ?? []);
+            session()->flash('success', $this->discoveryFlash($created, $updated, false));
         } else {
             session()->flash('error', $code
                 ? __('providers.saved_unhealthy').' ('.$code.')'
@@ -167,11 +165,10 @@ class Index extends Component
 
         if ($ok) {
             // Mismo descubrimiento que save() (D4): el sondeo da la lista del
-            // endpoint, y el merge no es destructivo (no toca los existentes).
-            $created = $this->discoverModels($p, $models ?? []);
-            session()->flash('success', $created > 0
-                ? __('providers.check_ok_discovered', ['count' => $created])
-                : __('providers.check_ok'));
+            // endpoint, y el merge no es destructivo (no toca los valores
+            // curados a mano).
+            ['created' => $created, 'updated' => $updated] = $this->discoverModels($p, $models ?? []);
+            session()->flash('success', $this->discoveryFlash($created, $updated, true));
         } else {
             session()->flash('error', $code
                 ? __('providers.check_fail').' ('.$code.')'
@@ -254,43 +251,113 @@ class Index extends Component
     }
 
     /**
-     * Descubrimiento (design D4): merge no destructivo — solo crea los
-     * (provider_id, model_id) ausentes; las filas curadas a mano no se
-     * tocan (el podado es accion manual en la pagina de modelos).
+     * Descubrimiento (design D4 + add-decision-model-capability D2/D3/D4):
+     * merge aditivo para TODAS las filas del endpoint — las ausentes se
+     * crean; las existentes reciben las capabilities detectadas que les
+     * falten y los campos vacíos rellenos con el valor del endpoint. Lo
+     * curado a mano (capabilities explícitas, campos rellenos, filas sin
+     * señal) nunca se sobrescribe ni se borra (el podado es acción manual
+     * en la página de modelos).
      *
      * @param  array<mixed>  $entries  `data[]` del endpoint
-     * @return int numero de modelos creados
+     * @return array{created: int, updated: int}
      */
-    protected function discoverModels(ModelProvider $provider, array $entries): int
+    protected function discoverModels(ModelProvider $provider, array $entries): array
     {
-        $known = Model::where('provider_id', $provider->id)->pluck('model_id')->all();
         $created = 0;
+        $updated = 0;
+        $seen = [];
 
         foreach ($entries as $entry) {
             $modelId = is_array($entry) ? ($entry['id'] ?? null) : null;
-            if (! is_string($modelId) || $modelId === '' || in_array($modelId, $known, true)) {
+            if (! is_string($modelId) || $modelId === '' || isset($seen[$modelId])) {
                 continue;
             }
-            $known[] = $modelId; // dedupe dentro de la propia respuesta
-            Model::firstOrCreate(
-                ['provider_id' => $provider->id, 'model_id' => $modelId],
-                [
-                    'name' => $modelId,
-                    'capabilities' => $this->discoveredCapabilities($entry),
-                ],
-            );
+            $seen[$modelId] = true; // dedupe dentro de la propia respuesta
+
+            $capabilities = $this->discoveredCapabilities($entry);
+            $fields = $this->discoveredFields($entry, $provider->type);
+
+            $existing = Model::where('provider_id', $provider->id)
+                ->where('model_id', $modelId)
+                ->first();
+
+            if ($existing) {
+                $updates = [];
+
+                // Capabilities: unión aditiva (las curadas se conservan).
+                $mergedCaps = array_values(array_unique([...$existing->capabilityList(), ...$capabilities]));
+                if ($mergedCaps !== $existing->capabilityList()) {
+                    $updates['capabilities'] = $mergedCaps;
+                }
+
+                // Campos: solo si están vacíos / no curados.
+                if ($fields['name'] !== null
+                    && ($existing->name === null || $existing->name === '' || $existing->name === $modelId)
+                    && $fields['name'] !== $existing->name) {
+                    $updates['name'] = $fields['name'];
+                }
+                if ($fields['context_window'] !== null && ! filled($existing->context_window)) {
+                    $updates['context_window'] = $fields['context_window'];
+                }
+                if ($fields['max_tokens'] !== null && ! filled($existing->max_tokens)) {
+                    $updates['max_tokens'] = $fields['max_tokens'];
+                }
+
+                if ($updates !== []) {
+                    $existing->update($updates);
+                    $updated++;
+                }
+
+                continue;
+            }
+
+            Model::create([
+                'provider_id' => $provider->id,
+                'model_id' => $modelId,
+                'name' => $fields['name'] ?? $modelId,
+                'context_window' => $fields['context_window'],
+                'max_tokens' => $fields['max_tokens'],
+                'capabilities' => $capabilities,
+            ]);
             $created++;
         }
 
-        return $created;
+        return ['created' => $created, 'updated' => $updated];
     }
 
     /**
-     * Hints de capacidades estructurados del endpoint (knowledge-bases D11):
-     * architecture.vision (OpenRouter) y input_modalities/modalities
-     * (OpenAI-compatible) cuando el endpoint los incluya. Solo se registran
-     * en filas NUEVAS — NUNCA se sobrescriben las capabilities curadas a
-     * mano (las filas existentes ni se tocan).
+     * Flash del descubrimiento (design D4): distingue modelos creados de
+     * actualizados.
+     */
+    protected function discoveryFlash(int $created, int $updated, bool $checked): string
+    {
+        if ($created > 0 && $updated > 0) {
+            return $checked
+                ? __('providers.check_ok_created_updated', ['created' => $created, 'updated' => $updated])
+                : __('providers.discovered_created_updated', ['created' => $created, 'updated' => $updated]);
+        }
+        if ($created > 0) {
+            return $checked
+                ? __('providers.check_ok_discovered', ['count' => $created])
+                : __('providers.discovered', ['count' => $created]);
+        }
+        if ($updated > 0) {
+            return $checked
+                ? __('providers.check_ok_updated', ['count' => $updated])
+                : __('providers.discovered_updated', ['count' => $updated]);
+        }
+
+        return $checked ? __('providers.check_ok') : __('providers.saved');
+    }
+
+    /**
+     * Hints de capacidades estructurados del endpoint (knowledge-bases D11
+     * + add-decision-model-capability D2): architecture.vision (OpenRouter),
+     * input_modalities/modalities (OpenAI-compatible), capabilities.image_input
+     * y structured_outputs (Anthropic), supported_parameters con
+     * response_format (OpenAI-compatible/other). Se registran en filas
+     * NUEVAS y se fusionan aditivamente en las existentes.
      *
      * @param  array<string, mixed>|mixed  $entry
      * @return list<string>
@@ -301,6 +368,7 @@ class Index extends Component
             return [];
         }
 
+        $capabilities = is_array($entry['capabilities'] ?? null) ? $entry['capabilities'] : [];
         $architecture = is_array($entry['architecture'] ?? null) ? $entry['architecture'] : [];
 
         $visionHint =
@@ -308,9 +376,105 @@ class Index extends Component
             || $this->modalitiesHint($architecture, 'input_modalities')
             || $this->modalitiesHint($architecture, 'modalities')
             || $this->modalitiesHint($entry, 'input_modalities')
-            || $this->modalitiesHint($entry, 'modalities');
+            || $this->modalitiesHint($entry, 'modalities')
+            || ((is_array($capabilities['image_input'] ?? null) ? ($capabilities['image_input']['supported'] ?? null) : null) === true);
 
-        return $visionHint ? ['vision'] : [];
+        $decisionHint =
+            ((is_array($capabilities['structured_outputs'] ?? null) ? ($capabilities['structured_outputs']['supported'] ?? null) : null) === true)
+            || $this->supportedParameterHint($entry);
+
+        $caps = [];
+        if ($visionHint) {
+            $caps[] = 'vision';
+        }
+        if ($decisionHint) {
+            $caps[] = 'decision';
+        }
+
+        return $caps;
+    }
+
+    /**
+     * Señal `decision` vía `supported_parameters` (OpenAI-compatible/other):
+     * el formato trae la lista como array de strings (o, ocasionalmente,
+     * como string separado por comas); se compara en minúsculas.
+     *
+     * @param  array<string, mixed>  $entry
+     */
+    protected function supportedParameterHint(array $entry): bool
+    {
+        $value = $entry['supported_parameters'] ?? null;
+
+        $tokens = [];
+        if (is_string($value)) {
+            $tokens = explode(',', $value);
+        } elseif (is_array($value)) {
+            $tokens = $value;
+        }
+
+        foreach ($tokens as $token) {
+            if (is_string($token) && trim($token) !== '' && strtolower(trim($token)) === 'response_format') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Campos estructurales del endpoint (add-decision-model-capability D3):
+     * `name` (display_name en Anthropic / name en OpenAI-compatible/other),
+     * `context_window` (max_input_tokens en Anthropic / context_length en
+     * OpenAI-compatible/other) y `max_tokens` (Anthropic). Solo lectura.
+     *
+     * @param  array<string, mixed>  $entry
+     * @return array{name: ?string, context_window: ?int, max_tokens: ?int}
+     */
+    protected function discoveredFields(array $entry, string $format): array
+    {
+        $isAnthropic = $format === 'anthropic';
+
+        $name = null;
+        if ($isAnthropic) {
+            $display = $entry['display_name'] ?? null;
+            if (is_string($display) && trim($display) !== '') {
+                $name = trim($display);
+            }
+        } else {
+            $rawName = $entry['name'] ?? null;
+            if (is_string($rawName) && trim($rawName) !== '') {
+                $name = trim($rawName);
+            }
+        }
+
+        $contextWindow = $isAnthropic
+            ? $this->positiveInt($entry['max_input_tokens'] ?? null)
+            : $this->positiveInt($entry['context_length'] ?? null);
+
+        $maxTokens = $isAnthropic ? $this->positiveInt($entry['max_tokens'] ?? null) : null;
+
+        return ['name' => $name, 'context_window' => $contextWindow, 'max_tokens' => $maxTokens];
+    }
+
+    /**
+     * Un entero estricto positivo desde un campo del endpoint (los gateways
+     * a veces lo mandan como string).
+     */
+    protected function positiveInt(mixed $value): ?int
+    {
+        if (is_int($value)) {
+            return $value > 0 ? $value : null;
+        }
+        if (is_string($value) && preg_match('/^\d+$/', trim($value))) {
+            $n = (int) trim($value);
+
+            return $n > 0 ? $n : null;
+        }
+        if (is_float($value) && $value > 0) {
+            return (int) $value;
+        }
+
+        return null;
     }
 
     /**
