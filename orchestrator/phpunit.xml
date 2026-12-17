@@ -18,6 +18,9 @@
         </include>
     </source>
     <php>
+        <!-- La suite completa (Unit+Feature) necesita mas que los 128M por defecto;
+             con el límite por defecto muere en ActionsTest::test_web_download_file. -->
+        <ini name="memory_limit" value="2G"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
