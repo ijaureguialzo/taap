@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Models;
 
+use App\Enums\AgentRuntime;
 use App\Livewire\Models\Index;
 use App\Models\Agent;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -194,5 +196,63 @@ class IndexTest extends TestCase
         $m = Model::where('provider_id', $prov->id)->where('model_id', 'm-creado')->first();
         $this->assertNotNull($m);
         $this->assertSame('Nombre nuevo', $m->name);
+    }
+
+    public function test_admin_can_create_decision_model(): void
+    {
+        $prov = ModelProvider::factory()->create(['created_by' => $this->admin->id]);
+
+        Livewire::test(Index::class, [
+            'provider_id' => $prov->id,
+            'model_id' => 'm-decision',
+            'name' => 'Modelo decision',
+            'capabilities' => ['decision'],
+        ])->call('save');
+
+        $m = Model::where('provider_id', $prov->id)->where('model_id', 'm-decision')->first();
+        $this->assertNotNull($m);
+        $this->assertSame(['decision'], $m->capabilities);
+    }
+
+    public function test_admin_can_edit_decision_model_and_preserves_capabilities(): void
+    {
+        $prov = ModelProvider::factory()->create(['created_by' => $this->admin->id]);
+        $m = Model::factory()->create([
+            'provider_id' => $prov->id,
+            'model_id' => 'm1',
+            'name' => 'Original',
+            'capabilities' => ['decision'],
+        ]);
+
+        $component = Livewire::test(Index::class, [
+            'edit_id' => $m->id,
+            'provider_id' => $prov->id,
+            'model_id' => 'm1',
+            'name' => 'Original',
+            'capabilities' => ['decision'],
+        ]);
+
+        // Precarga: el formulario conserva las capabilities explicitas del modelo
+        $component->assertSet('capabilities', ['decision']);
+        $component->call('save');
+
+        $m->refresh();
+        $this->assertSame(['decision'], $m->capabilities);
+    }
+
+    public function test_decision_model_stays_selectable_for_agents(): void
+    {
+        $prov = ModelProvider::factory()->create(['created_by' => $this->admin->id]);
+        $m = Model::factory()->create([
+            'provider_id' => $prov->id,
+            'model_id' => 'm-decision',
+            'capabilities' => ['decision'],
+        ]);
+
+        // El filtro del selector no excluye decision: solo excluye embedding
+        $pickable = Model::pickableForAgent(Collection::make([$m]));
+        $this->assertSame([$m->id], $pickable->pluck('id')->all());
+
+        $this->assertTrue($m->isCompatibleWith(AgentRuntime::Pi));
     }
 }

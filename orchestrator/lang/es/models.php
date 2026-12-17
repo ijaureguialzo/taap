@@ -11,6 +11,7 @@ return [
     'cap_vision' => 'Visión',
     'cap_streaming' => 'Streaming',
     'cap_embedding' => 'Embeddings',
+    'cap_decision' => 'Decisión',
     'embedding_dim_label' => 'Dimensión del embedding',
     'embedding_dim_hint' => 'Dimensiones del vector que devuelve el modelo (p. ej. 1536).',
     'embedding_provider_incompatible' => 'Los modelos de embeddings solo son válidos sobre proveedores OpenAI-compatible.',

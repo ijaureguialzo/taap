@@ -120,4 +120,41 @@ class ModelsTest extends TestCase
         $this->assertArrayHasKey('provider_status', $byId[$mOther->id]);
         $this->assertNull($byId[$mOther->id]['provider_status']);
     }
+
+    public function test_decision_capability_travels_intact_in_payload(): void
+    {
+        $openai = $this->provider('openai', 'prov-openai');
+        $m = Model::factory()->create([
+            'provider_id' => $openai->id,
+            'model_id' => 'm-decision',
+            'name' => 'Modelo decision',
+            'capabilities' => ['decision', 'tools'],
+        ]);
+
+        $models = $this->getJson('/api/v1/models')->assertOk()->json('models');
+        $byId = [];
+        foreach ($models as $row) {
+            $byId[(int) $row['id']] = $row;
+        }
+
+        $this->assertSame(['decision', 'tools'], $byId[$m->id]['capabilities']);
+    }
+
+    public function test_store_and_update_carry_decision_capability(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin, 'sanctum');
+        $openai = $this->provider('openai', 'prov-openai');
+
+        $this->postJson('/api/v1/models', [
+            'provider_id' => $openai->id,
+            'model_id' => 'm-decision',
+            'name' => 'Modelo decision',
+            'capabilities' => ['decision'],
+        ])->assertCreated();
+
+        $stored = Model::where('provider_id', $openai->id)->where('model_id', 'm-decision')->first();
+        $this->assertNotNull($stored);
+        $this->assertSame(['decision'], $stored->capabilities);
+    }
 }

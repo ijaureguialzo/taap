@@ -11,6 +11,7 @@ return [
     'cap_vision' => 'Bista',
     'cap_streaming' => 'Streaming',
     'cap_embedding' => 'Embedding-ak',
+    'cap_decision' => 'Erabakitzeko gai',
     'embedding_dim_label' => 'Embeddingaren dimentsioa',
     'embedding_dim_hint' => 'Modeloak itzultzen duen vektorreko dimentsioen kopurua (adib. 1536).',
     'embedding_provider_incompatible' => 'Embedding-er modeloak soilik OpenAI-bateragarri hornitzaileetan onartzen dira.',

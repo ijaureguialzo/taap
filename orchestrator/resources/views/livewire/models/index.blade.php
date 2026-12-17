@@ -68,7 +68,7 @@
                 <div class="row g-3 mt-0">
                     <div class="col-md-12">
                         <span class="form-label small">{{ __('models.capabilities') }}</span>
-                        @foreach (['tools' => __('models.cap_tools'), 'vision' => __('models.cap_vision'), 'streaming' => __('models.cap_streaming'), 'embedding' => __('models.cap_embedding')] as $cap => $label)
+                        @foreach (['tools' => __('models.cap_tools'), 'vision' => __('models.cap_vision'), 'streaming' => __('models.cap_streaming'), 'embedding' => __('models.cap_embedding'), 'decision' => __('models.cap_decision')] as $cap => $label)
                             <div class="form-check form-check-inline">
                                 <input class="form-check-input" type="checkbox" wire:model="capabilities"
                                        id="cap{{ ucfirst($cap) }}" value="{{ $cap }}">

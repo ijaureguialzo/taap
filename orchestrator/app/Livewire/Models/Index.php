@@ -32,7 +32,7 @@ class Index extends Component
     public ?int $max_tokens = null;
 
     /**
-     * Capacidades marcadas en la edicion (tools/vision/streaming/embedding).
+     * Capacidades marcadas en la edicion (tools/vision/streaming/embedding/decision).
      *
      * @var list<string>
      */
