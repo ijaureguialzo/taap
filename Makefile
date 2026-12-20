@@ -4,7 +4,7 @@
 COMPOSE = docker compose -f deploy/compose.yaml -f deploy/compose.traefik.yaml
 DEPLOY_ENV = deploy/.env
 
-.PHONY: help env build up seed down ps logs test lint images shell clean certs agents-start agents-stop agents-delete
+.PHONY: help env networks build up seed down ps logs test lint images shell clean certs agents-start agents-stop agents-delete
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -16,7 +16,21 @@ env: ## Crea deploy/.env a partir del ejemplo si no existe
 build: ## Construye las imágenes (orquestador + egress)
 	$(COMPOSE) build
 
-up: ## Arranca la pila en segundo plano (y espera a que todos los servicios sean healthy)
+networks: ## Crea las redes externas taap-internal/taap-egress si no existen
+	@if docker network inspect taap-internal >/dev/null 2>&1; then \
+		echo "networks: taap-internal ya existe"; \
+	else \
+		echo "networks: creando taap-internal (internal, 10.163.3.0/24)"; \
+		docker network create --internal --subnet=10.163.3.0/24 taap-internal; \
+	fi
+	@if docker network inspect taap-egress >/dev/null 2>&1; then \
+		echo "networks: taap-egress ya existe"; \
+	else \
+		echo "networks: creando taap-egress (NAT, 10.163.4.0/24)"; \
+		docker network create --subnet=10.163.4.0/24 taap-egress; \
+	fi
+
+up: networks ## Arranca la pila en segundo plano (y espera a que todos los servicios sean healthy)
 	$(COMPOSE) up -d --wait
 
 seed: ## Siembra la BD (solo 1ª vez: admin + proveedor/modelo de ejemplo)

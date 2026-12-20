@@ -57,7 +57,7 @@ Prerrequisitos: Docker Engine + Docker Compose v2.
 make env        # crea deploy/.env (ajusta contraseñas y APP_KEY)
 make build      # construye orquestador + egress
 make images     # construye las imágenes de agentes
-make up         # arranca la pila
+make up         # crea las redes externas (si no existen) y arranca la pila
 make shell      # crea el primer admin y configura
 ```
 

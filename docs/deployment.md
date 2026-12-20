@@ -91,9 +91,15 @@ reanudan sola vía el puente.)
 ```sh
 make build        # orquestador + egress
 make images       # agentes Pi, Hermes, Claude, Codex y OpenCode (taap/agent-{pi,hermes,claude,codex,opencode}:local)
-make up
+make up           # crea taap-internal/taap-egress si no existen y arranca la pila
 make seed         # (solo la primera vez) admin + proveedor/modelo de ejemplo
 ```
+
+`make up` depende de `make networks`, que crea las dos redes **externas**
+`taap-internal` (`--internal`, 10.163.3.0/24) y `taap-egress` (NAT, 10.163.4.0/24)
+si faltan. Son externas a propósito (los agentes se crean vía Docker API y deben
+sobrevivir a `docker compose down`); `make down`/`make clean` no las destruyen.
+Si ya existen (p. ej. de una instalacion anterior) se dejan como estan.
 
 `make seed` crea:
 
