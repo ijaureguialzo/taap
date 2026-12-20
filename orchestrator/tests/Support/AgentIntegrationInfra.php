@@ -44,7 +44,7 @@ trait AgentIntegrationInfra
 
     protected string $dbFile;
 
-    protected string $servePort;
+    protected string $servePort = '';
 
     protected string $gatewayName;
 
@@ -199,6 +199,9 @@ trait AgentIntegrationInfra
 
     protected function stopServeInOrchestrator(): void
     {
+        if ($this->servePort === '') {
+            return; // infra que nunca arranco (test saltado)
+        }
         $killer = 'for d in /proc/[0-9]*; do if grep -q "php -S 0.0.0.0:'.$this->servePort.'" $d/cmdline 2>/dev/null; then kill $(basename $d) 2>/dev/null; fi; done; true';
         $p = new SymfonyProcess(['docker', 'exec', 'taap-orchestrator', 'sh', '-c', $killer]);
         $p->setTimeout(15);
