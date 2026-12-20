@@ -107,6 +107,13 @@ return [
     'grants_revoke_confirm' => 'Kendu hau grant-a? Komando ondorengo erabileran dialog bat eskatuko du.',
     'grants_revoked' => 'Grant kenduta.',
     'fs_readonly_hint' => 'Irakurketa soilik (editatu ezaugarria konfigurazioan)',
+    // Controles de la tabla (contenedor + selección + masivos)
+    'select_all' => 'Aukeratu guztiak',
+    'selected_count' => ':count aukeratu',
+    'start_selected' => 'Aukeratuak abiarazi',
+    'stop_selected' => 'Aukeratuak gelditu',
+    'restart_selected' => 'Aukeratuak berrabiarazi',
+    'bulk_result' => ':started aplikatuta, :skipped cuotaengatik kenduta',
     'limits' => 'Gehienezkoak',
     'limits_cpu' => 'CPU',
     'limits_memory' => 'Memoria',
