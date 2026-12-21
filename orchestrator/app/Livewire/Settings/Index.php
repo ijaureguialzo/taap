@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Settings;
 
+use App\Enums\AgentRuntime;
 use App\Jobs\KnowledgeReembed;
 use App\Models\Model;
 use App\Models\ModelProvider;
@@ -23,6 +24,13 @@ class Index extends Component
 {
     public ?int $modeloCuratorId = null;
 
+    /* Disponibilidad de runtimes (configure-agent-runtime-availability D3) */
+
+    /** Ids de runtime habilitados para crear agentes (los desmarcados quedan deshabilitados).
+     * @var list<string>
+     */
+    public array $enabledRuntimes = [];
+
     /* Bases de conocimiento (knowledge-bases D9) */
 
     public ?int $knowledgeEmbeddingModelId = null;
@@ -40,6 +48,7 @@ class Index extends Component
     public function mount(): void
     {
         $settings = app(Settings::class);
+        $this->enabledRuntimes = $settings->enabledRuntimeIds();
         $this->modeloCuratorId = $settings->curatorModelId();
         $this->knowledgeEmbeddingModelId = $settings->embeddingModelId();
         $this->knowledgeVisionModelId = $settings->visionModelId();
@@ -118,6 +127,46 @@ class Index extends Component
         }
 
         session()->flash('success', __('settings.system_saved'));
+    }
+
+    /**
+     * Guarda la disponibilidad de runtimes para creación (D3): acción de
+     * guardado PROPIA de la tarjeta de runtimes, independiente del guardado
+     * del curador y de las bases de conocimiento (que no debe quedar
+     * bloqueada por ellos ni disparar re-embedding). Acepta arrays vacíos
+     * (todos deshabilitados) y rechaza identificadores ajenos al registro.
+     */
+    public function guardarRuntimes(): void
+    {
+        // La ruta la protege role:admin, pero el endpoint de Livewire puede
+        // llamar la acción directa: se rechaza también aquí.
+        if (! Auth::user()?->isAdmin()) {
+            abort(403);
+        }
+
+        $supported = AgentRuntime::supported();
+
+        $this->validate([
+            'enabledRuntimes' => ['array'],
+        ], [
+            'enabledRuntimes.array' => __('settings.runtime_invalid'),
+        ]);
+
+        $invalid = array_diff($this->enabledRuntimes, $supported);
+        if ($invalid !== []) {
+            $this->addError('enabledRuntimes', __('settings.runtime_invalid'));
+
+            return;
+        }
+
+        // Selección vacía = todos deshabilitados (D3); el resto se deriva.
+        $this->enabledRuntimes = array_values(array_unique($this->enabledRuntimes));
+        $disabled = array_values(array_diff($supported, $this->enabledRuntimes));
+        app(Settings::class)->setDisabledRuntimeIds($disabled);
+
+        $this->enabledRuntimes = app(Settings::class)->enabledRuntimeIds();
+
+        session()->flash('success', __('settings.runtimes_saved'));
     }
 
     /** Cambia el usuario cuyos recuerdos compartidos se muestran. */
@@ -221,6 +270,8 @@ class Index extends Component
             ->orderBy('name')
             ->get();
 
+        $supportedRuntimes = AgentRuntime::supported();
+
         $rows = $this->salaUserId
             ? UserMemoryRoom::with('entryAgent')
                 ->where('user_id', $this->salaUserId)
@@ -229,6 +280,7 @@ class Index extends Component
             : collect();
 
         return view('livewire.settings.index', [
+            'supportedRuntimes' => $supportedRuntimes,
             'models' => $models,
             'embeddingModels' => $embeddingModels,
             'visionModels' => $visionModels,

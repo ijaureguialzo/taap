@@ -35,4 +35,9 @@ return [
     'knowledge_embedding_reembed_note' => 'Gorde ondoren guztiz berrikusi egingo dira ezagutza-baseak eredu berria erabiliz.',
     'knowledge_embedding_invalid' => 'Embedding ereduak embedding gaitasuna eman behar du OpenAI-bateragarri hornitzaile batetan eta dimentsioa adierazi.',
     'knowledge_vision_invalid' => 'Ikuskizun ereduak ikusi gaitasuna eman behar du.',
+    'runtimes_title' => 'Agenteak sortzeko runtimeak',
+    'runtimes_hint' => 'Markatu runtimeak erabiltzaileek agenteak sortzean aukeratu dezaketenak. Kendu guztiak agente sortzea guztiz desgaitatzeko.',
+    'runtimes_current' => 'Gaituak: :count de :total',
+    'runtimes_saved' => 'Runtimeen gaitasuna gordeta.',
+    'runtime_invalid' => 'Runtime identifikatzaile ezezaguna edo baliogabea.',
 ];

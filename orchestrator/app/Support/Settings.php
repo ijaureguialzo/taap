@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AgentRuntime;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use Illuminate\Support\Facades\Crypt;
@@ -67,6 +68,91 @@ class Settings
     public function setRegistrationEnabled(bool $enabled): void
     {
         $this->set('registration_enabled', $enabled ? 'true' : 'false');
+    }
+
+    /* Disponibilidad de runtimes (configure-agent-runtime-availability D1/D2). */
+
+    /** Clave persistida con la lista JSON de runtimes desactivados (D1). */
+    public const DISABLED_RUNTIMES_KEY = 'agents.disabled_runtimes';
+
+    /**
+     * Identificadores de runtime desactivados (D1): lectura defensiva — la
+     * clave ausente, un JSON inválido o valores desconocidos se ignoran, de
+     * modo que nunca oculten runtimes válidos ni introduzcan valores nuevos.
+     *
+     * @param  list<string>|null  $supported  Registro usado como límite (tests); por defecto `AgentRuntime::supported()`.
+     * @return list<string>
+     */
+    public function disabledRuntimeIds(?array $supported = null): array
+    {
+        $supported = $supported ?? AgentRuntime::supported();
+        $raw = $this->get(self::DISABLED_RUNTIMES_KEY);
+
+        if (! is_string($raw) || trim($raw) === '') {
+            return [];
+        }
+
+        $data = json_decode($raw, true);
+
+        if (! is_array($data) || array_is_list($data) === false) {
+            return [];
+        }
+
+        $seen = [];
+        foreach ($data as $id) {
+            if (is_string($id) && in_array($id, $supported, true) && ! isset($seen[$id])) {
+                $seen[$id] = true;
+            }
+        }
+
+        // Orden estable del registro de apoyo al cálculo (no del JSON).
+        return array_values(array_intersect($supported, array_keys($seen)));
+    }
+
+    /**
+     * Ids de runtime desactivados persistidos (D1). Elimina la clave si el
+     * resultado es vacío (ausencia = todos habilitados); los identificadores
+     * ajenos al registro se ignoran al leer.
+     *
+     * @param  list<string>  $ids
+     * @param  list<string>|null  $supported  Registro usado como límite (tests); por defecto `AgentRuntime::supported()`.
+     */
+    public function setDisabledRuntimeIds(array $ids, ?array $supported = null): void
+    {
+        $supported = $supported ?? AgentRuntime::supported();
+
+        $clean = [];
+        foreach ($ids as $id) {
+            if (is_string($id) && in_array($id, $supported, true) && ! in_array($id, $clean, true)) {
+                $clean[] = $id;
+            }
+        }
+
+        // Orden estable por el registro (sort del JSON no aporta nada).
+        $clean = array_values(array_intersect($supported, $clean));
+
+        $encoded = json_encode($clean);
+
+        $this->set(self::DISABLED_RUNTIMES_KEY, $clean === [] || $encoded === false ? null : $encoded);
+    }
+
+    /**
+     * Ids de runtime habilitados para crear agentes: el registro menos los
+     * desactivados. Un runtime nuevo del registro queda habilitado por
+     * defecto, aunque la selección ya estuviera persistida (D1).
+     *
+     * @param  list<string>|null  $supported  Registro usado como límite (tests); por defecto `AgentRuntime::supported()`.
+     * @return list<string>
+     */
+    public function enabledRuntimeIds(?array $supported = null): array
+    {
+        $supported = $supported ?? AgentRuntime::supported();
+        $disabled = array_flip($this->disabledRuntimeIds($supported));
+
+        return array_values(array_filter(
+            $supported,
+            fn (string $id) => ! isset($disabled[$id])
+        ));
     }
 
     /* Bases de conocimiento (knowledge-bases D9): modelo de embeddings y modelo de visión. */

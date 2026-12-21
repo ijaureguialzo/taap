@@ -62,6 +62,27 @@
         </div>
     </div>
 
+    {{-- Runtimes disponibles para creación (configure-agent-runtime-availability D3) --}}
+    <div class="card mb-4" style="max-width: 860px">
+        <div class="card-header"><x-icon name="robot" class="me-1" />{{ __('settings.runtimes_title') }}</div>
+        <div class="card-body">
+            <p class="small text-muted">{{ __('settings.runtimes_hint') }}</p>
+            <div class="d-flex flex-column gap-2 mb-3">
+                @foreach ($supportedRuntimes as $runtimeId)
+                    <label class="form-check">
+                        <input type="checkbox" class="form-check-input" wire:model.live="enabledRuntimes" value="{{ $runtimeId }}">
+                        <span class="form-check-label">{{ \App\Enums\AgentRuntime::fromString($runtimeId)->label() }}</span>
+                    </label>
+                @endforeach
+            </div>
+            @error('enabledRuntimes')
+                <small class="text-danger d-block">{{ $message }}</small>
+            @enderror
+            <button class="btn btn-primary btn-sm" wire:click="guardarRuntimes"><x-icon name="check-lg" class="me-1" />{{ __('actions.save') }}</button>
+            <p class="small text-muted mt-3 mb-0">{{ __('settings.runtimes_current', ['count' => count($enabledRuntimes), 'total' => count($supportedRuntimes)]) }}</p>
+        </div>
+    </div>
+
     {{-- Sala de lectura compartida (admin) --}}
     <div class="card mb-4" style="max-width: 860px">
         <div class="card-header"><x-icon name="bookmarks" class="me-1" />{{ __('settings.room_title') }}</div>

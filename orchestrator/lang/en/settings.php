@@ -35,4 +35,9 @@ return [
     'knowledge_embedding_reembed_note' => 'Saving re-indexes every knowledge base with the new model.',
     'knowledge_embedding_invalid' => 'The embedding model must have the embedding capability on an OpenAI-compatible provider and declare its dimension.',
     'knowledge_vision_invalid' => 'The vision model must have the vision capability.',
+    'runtimes_title' => 'Runtimes for creation',
+    'runtimes_hint' => 'Mark the runtimes users can pick when creating agents. Unmark all to disable creation entirely.',
+    'runtimes_current' => 'Enabled: :count of :total',
+    'runtimes_saved' => 'Runtime availability saved.',
+    'runtime_invalid' => 'Unknown or invalid runtime identifier.',
 ];

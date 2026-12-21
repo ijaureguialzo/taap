@@ -35,4 +35,9 @@ return [
     'knowledge_embedding_reembed_note' => 'Al guardar, todas las bases de conocimiento se re-indexarán con el modelo nuevo.',
     'knowledge_embedding_invalid' => 'El modelo de embeddings debe tener la capability embedding sobre un proveedor OpenAI-compatible y declarar su dimensión.',
     'knowledge_vision_invalid' => 'El modelo de visión debe tener la capability vision.',
+    'runtimes_title' => 'Runtimes para creación',
+    'runtimes_hint' => 'Marca los runtimes que los usuarios pueden elegir al crear agentes. Desmarca todos para deshabilitar la creación por completo.',
+    'runtimes_current' => 'Habilitados: :count de :total',
+    'runtimes_saved' => 'Disponibilidad de runtimes guardada.',
+    'runtime_invalid' => 'Identificador de runtime desconocido o inválido.',
 ];
