@@ -79,19 +79,34 @@ La interfaz de la aplicación SHALL estar disponible en castellano, inglés y eu
 - **THEN** la interfaz se muestra en euskera
 
 ### Requirement: Creación de agentes desde la aplicación
-La aplicación SHALL permitir crear agentes ofreciendo en el selector de runtime exactamente los runtimes soportados por el servicio (consultados a la API, no hardcodeados) y filtrando la lista de modelos según el formato del runtime elegido. Al cambiar de runtime, un modelo seleccionado incompatible se descarta con un aviso visible, y se re-restaura automáticamente si el usuario vuelve a un runtime compatible.
+La aplicación SHALL permitir crear agentes ofreciendo en el selector de runtime exactamente los runtimes habilitados por el servicio, consultados a la API (no hardcodeados), y filtrando modelos según el runtime elegido. SHALL descartar modelos incompatibles con aviso, restaurarlos al volver a un runtime compatible y ocultar plantillas cuyo runtime no esté habilitado.
 
 #### Scenario: Runtimes desde el servicio
 - **WHEN** un usuario abre el formulario de creación de agentes
-- **THEN** el selector de runtime ofrece exactamente los runtimes que el servicio soporta (los del registro)
+- **THEN** el selector ofrece exactamente los runtimes habilitados que devuelve el servicio
+
+#### Scenario: Runtime desactivado no seleccionable
+- **GIVEN** un runtime desactivado por el administrador
+- **WHEN** la aplicación carga el formulario de creación
+- **THEN** ese runtime no aparece en el selector y no se usa como valor inicial
+
+#### Scenario: Sin runtimes habilitados
+- **GIVEN** que el servicio devuelve una lista de runtimes vacía porque todos están desactivados
+- **WHEN** la aplicación abre la creación de agentes
+- **THEN** muestra una explicación localizada y mantiene deshabilitada la acción de crear
+
+#### Scenario: Plantilla con runtime desactivado
+- **GIVEN** una plantilla del usuario cuyo runtime está desactivado
+- **WHEN** la aplicación carga las plantillas y los runtimes para crear un agente
+- **THEN** la plantilla se conserva en el servicio, pero no aparece en el selector de la creación
 
 #### Scenario: Modelos filtrados por el runtime elegido
-- **WHEN** el usuario elige un runtime de solo un formato en el formulario de creación
+- **WHEN** el usuario elige un runtime habilitado de un solo formato en el formulario de creación
 - **THEN** el selector de modelos ofrece únicamente los modelos de proveedores de ese formato
 
 #### Scenario: Descarte con aviso al cambiar de runtime
-- **WHEN** el usuario cambia a un runtime con el que el modelo seleccionado es incompatible
-- **THEN** la aplicación descarta el modelo avisando al usuario, y lo re-restaura si el usuario vuelve a un runtime compatible
+- **WHEN** el usuario cambia a un runtime habilitado con el que el modelo seleccionado es incompatible
+- **THEN** la aplicación descarta el modelo avisando al usuario y lo restaura si vuelve a un runtime compatible
 
 ### Requirement: File browser
 La aplicación SHALL ofrecer un explorador de ficheros (navegable por la raíz del usuario) con el mismo contrato de la API v1 de ficheros: listar, crear carpeta, subir ficheros, descargar ficheros (y `.zip` de carpetas), renombrar y borrar, con confirmación destructiva y errores claros. La interfaz SHALL seguir las mismas reglas de localización (es/en/eu) y los tokens del sistema de diseño.

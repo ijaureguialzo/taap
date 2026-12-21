@@ -7,15 +7,30 @@ Gestiona el ciclo de vida completo de los agentes de IA: creación en contenedor
 ## Requirements
 
 ### Requirement: Agent creation
-El sistema SHALL permitir a cualquier usuario autenticado crear un agente especificando: un nombre de visualización libre, un runtime del registro, un directorio de trabajo (workspace), un modelo, el conjunto de servidores MCP conectados, el acceso a Internet y los límites de recursos. El sistema SHALL arrancar el contenedor del agente tras su creación.
+El sistema SHALL permitir a cualquier usuario autenticado crear un agente especificando: un nombre de visualización libre, un runtime habilitado del registro, un directorio de trabajo (workspace), un modelo, el conjunto de servidores MCP conectados, el acceso a Internet y los límites de recursos. El servidor SHALL rechazar runtimes deshabilitados y SHALL arrancar el contenedor del agente tras una creación válida.
 
 #### Scenario: Successful creation
-- **WHEN** un usuario crea un agente con parámetros válidos
+- **WHEN** un usuario crea un agente con parámetros válidos y un runtime habilitado
 - **THEN** el sistema crea el agente, arranca su contenedor y el agente aparece en la lista del usuario con estado «starting» que evoluciona a «idle»
+
+#### Scenario: Disabled runtime rejected
+- **GIVEN** un runtime deshabilitado en los ajustes del sistema
+- **WHEN** un usuario intenta crear un agente con ese runtime desde cualquier cliente o mediante la API
+- **THEN** el servidor rechaza la creación con un error claro y no crea ni provisiona el agente
+
+#### Scenario: Runtime disabled while the form is open
+- **GIVEN** un formulario de creación abierto con un runtime seleccionado
+- **WHEN** un administrador deshabilita ese runtime antes del envío y el usuario intenta confirmar
+- **THEN** el servidor rechaza la creación y el agente no queda persistido
+
+#### Scenario: No runtimes enabled
+- **GIVEN** que todos los runtimes están deshabilitados
+- **WHEN** un usuario abre la creación de agentes
+- **THEN** no hay runtimes seleccionables, la creación queda deshabilitada y se muestra una explicación
 
 #### Scenario: Duplicate name
 - **WHEN** un usuario crea un agente con un nombre ya usado por uno de sus agentes u otro usuario
-- **THEN** el sistema crea el agente igualmente: el nombre es libre y el slug se desambigua automáticamente con un sufijo numérico
+- **THEN** el sistema crea el agente igualmente si el runtime está habilitado y desambigua el slug con un sufijo numérico
 
 ### Requirement: Stable agent slug
 Cada agente SHALL tener un slug global único, derivado de su nombre en la creación y estable: el slug no cambia al renombrar y los agentes existentes reciben uno en el backfill determinista. El nombre SHALL ser display puro (dos agentes pueden compartirlo).
@@ -278,14 +293,29 @@ El sistema SHALL disparar una notificación HTTP saliente (webhook) cuando un ag
 - **THEN** el secreto HMAC nunca aparece en logs o payloads
 
 ### Requirement: Agent templates
-El sistema SHALL permitir a cada usuario crear, editar y borrar plantillas de agente (nombre, runtime, modelo sugerido, servidores MCP precargados, Internet, límites de CPU/memoria) y SHALL ofrecerlas como punto de partida en el flujo de creación de agentes (web y iOS). Al usar una plantilla, el formulario se rellena con los valores de la plantilla; el usuario SHALL poder modificarlos antes de crear. Las validaciones de creación de agente (runtime, modelo, MCP) SHALL seguir aplicándose tal cual.
+El sistema SHALL permitir a cada usuario crear, editar y borrar plantillas de agente (nombre, runtime, modelo sugerido, servidores MCP precargados, Internet, límites de CPU/memoria) y SHALL ofrecerlas como punto de partida en el flujo de creación de agentes (web y iOS) solo cuando su runtime esté habilitado. Las plantillas de runtimes desactivados SHALL conservarse. Al usar una plantilla, el formulario se rellena con los valores de la plantilla; el usuario SHALL poder modificarlos antes de crear. Las validaciones de creación de agente (runtime, modelo, MCP) SHALL seguir aplicándose tal cual.
 
 #### Scenario: Create from template
-- **WHEN** un usuario abre la creación de agente y selecciona una plantilla
-- **THEN** el formulario se rellena con los valores de la plantilla y el usuario puede confirmar o modificar antes de crear
+- **WHEN** un usuario abre la creación y selecciona una plantilla cuyo runtime está habilitado
+- **THEN** el formulario se rellena con sus valores y el usuario puede confirmar o modificar antes de crear
+
+#### Scenario: Template with disabled runtime hidden
+- **GIVEN** una plantilla cuyo runtime está deshabilitado
+- **WHEN** un usuario abre un selector de plantillas en la creación de agentes
+- **THEN** esa plantilla no aparece, pero sigue almacenada
+
+#### Scenario: Template runtime reenabled
+- **GIVEN** una plantilla oculta porque su runtime estaba deshabilitado
+- **WHEN** un administrador vuelve a habilitar ese runtime y el usuario reabre la creación
+- **THEN** la plantilla vuelve a aparecer y puede aplicarse
+
+#### Scenario: Template disabled while the form is open
+- **GIVEN** una plantilla disponible en un formulario abierto
+- **WHEN** su runtime se deshabilita antes de aplicarla o confirmar la creación
+- **THEN** el sistema impide crear con ella y muestra un error claro sin borrar la plantilla
 
 #### Scenario: Modify from template
-- **WHEN** el usuario modifica un campo pre-relleno y crea el agente
+- **WHEN** el usuario modifica un campo pre-relleno y crea el agente con un runtime habilitado
 - **THEN** el agente se crea con los valores modificados
 
 #### Scenario: Template validation
@@ -295,6 +325,19 @@ El sistema SHALL permitir a cada usuario crear, editar y borrar plantillas de ag
 #### Scenario: Template deletion
 - **WHEN** el usuario borra una plantilla
 - **THEN** la plantilla deja de estar disponible en el flujo de creación
+
+### Requirement: Agentes existentes tras desactivar su runtime
+La desactivación de un runtime SHALL afectar únicamente a nuevas creaciones. Los agentes existentes SHALL conservar su runtime y todas sus operaciones de ciclo de vida y configuración.
+
+#### Scenario: Editar un agente con runtime desactivado
+- **GIVEN** un agente existente cuyo runtime ha sido deshabilitado
+- **WHEN** su propietario cambia el modelo u otra configuración y guarda
+- **THEN** el cambio se aplica con las reglas habituales y el runtime permanece inmutable
+
+#### Scenario: Operar un agente con runtime desactivado
+- **GIVEN** un agente existente cuyo runtime ha sido deshabilitado
+- **WHEN** el usuario lo lista, conversa con él, lo detiene, lo arranca o lo reinicia
+- **THEN** esas operaciones siguen disponibles con el mismo comportamiento que antes de la desactivación
 
 ### Requirement: Agent list container controls
 La tabla principal de agentes SHALL mostrar, en una nueva columna inmediatamente a la derecha de «Estado», un botón de alternancia «Arrancar»/«Detener» según el estado en vivo del agente y un botón «Reiniciar». Los controles operan sobre el contenedor del agente (misma semántica que la ficha) y son visibles a no admins y admins; los no admins operan solo sus propios agentes.

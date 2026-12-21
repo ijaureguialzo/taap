@@ -7,11 +7,15 @@ Define el registro de runtimes de agente soportados y la integración de cada ru
 ## Requirements
 
 ### Requirement: Runtime registry
-El sistema SHALL mantener un registro de runtimes de agente disponibles para crear agentes. Cada entrada SHALL incluir nombre para mostrar, versión fijada, imagen y capacidades (formatos de alambre que el runtime consume, modelo de aprobaciones y mecanismo de aplicación de configuración). Esta versión SHALL incluir cinco runtimes: `pi`, `hermes`, `claude`, `codex` y `opencode`. El registro SHALL ser la única fuente de verdad del flujo de creación de agentes y los formularios de creación de agente SHALL ofrecer exactamente los runtimes del registro.
+El sistema SHALL mantener un registro de runtimes de agente soportados, cada entrada con nombre para mostrar, versión fijada, imagen y capacidades (formatos de alambre que el runtime consume, modelo de aprobaciones y mecanismo de aplicación de configuración). Esta versión SHALL incluir cinco runtimes: `pi`, `hermes`, `claude`, `codex` y `opencode`. El registro SHALL ser la fuente de verdad del soporte; los formularios de creación de agente SHALL ofrecer solo su subconjunto habilitado en los ajustes del sistema.
 
 #### Scenario: Choose runtime at creation
 - **WHEN** un usuario crea un nuevo agente
-- **THEN** la selección de runtime ofrece exactamente los runtimes del registro (Pi, Hermes, Claude Code, Codex y OpenCode)
+- **THEN** la selección ofrece exactamente los runtimes del registro que están habilitados en los ajustes del sistema
+
+#### Scenario: Runtime desactivado
+- **WHEN** un administrador desactiva un runtime del registro
+- **THEN** ese runtime deja de ofrecerse al crear agentes, pero conserva su entrada, imagen, adaptador y capacidades en el registro
 
 ### Requirement: Pi adapter
 El sistema SHALL integrar el runtime Pi a través de su interfaz RPC de larga vida (JSON sobre stdin/stdout), conduciendo el proceso del agente dentro del contenedor: entregar mensajes del usuario, recibir eventos normalizados y reanudar la sesión persistida del agente tras reinicios del contenedor. La reconexión IPC tras un reinicio la gestiona el daemon `TaapBridgeCommand`, no el adapter.
@@ -122,15 +126,32 @@ El sistema SHALL reportar por agente si su runtime está sano y SHALL fijar la v
 - **THEN** el agente muestra estado «error» y el sistema intenta su recuperación automática
 
 ### Requirement: Registro expuesto a los clientes
-El sistema SHALL exponer el registro de runtimes a los clientes a través de la API pública: una lista que contenga exactamente los runtimes del registro, cada uno con su identificador, su nombre para mostrar y los formatos de alambre de modelo que consume.
+El sistema SHALL exponer a los clientes la lista de runtimes habilitados para crear agentes, a través de la API pública, cada uno con su identificador, su nombre para mostrar y los formatos de alambre de modelo que consume. La lista SHALL proceder del registro filtrado por la disponibilidad global.
 
 #### Scenario: Un cliente consulta los runtimes
 - **WHEN** un cliente autenticado consulta la lista de runtimes por la API
-- **THEN** recibe exactamente los runtimes del registro (cinco en esta versión) con identificador, etiqueta y formatos
+- **THEN** recibe exactamente los runtimes habilitados con identificador, etiqueta y formatos
+
+#### Scenario: Runtime desactivado no expuesto para creación
+- **GIVEN** un runtime desactivado en los ajustes del sistema
+- **WHEN** un cliente consulta la lista de runtimes
+- **THEN** ese runtime no aparece en la respuesta
 
 #### Scenario: Runtime nuevo en el registro
-- **WHEN** un runtime se añade al registro del sistema y se despliega
+- **WHEN** un runtime se añade al registro y queda habilitado por defecto
 - **THEN** aparece en la lista que la API expone, sin cambios adicionales en los clientes
+
+### Requirement: Compatibilidad con runtimes desactivados
+El sistema SHALL seguir aceptando cualquier runtime soportado al consultar compatibilidad de modelos o gestionar agentes persistidos, aunque ese runtime esté deshabilitado para nuevas creaciones.
+
+#### Scenario: Modelos de un agente con runtime desactivado
+- **GIVEN** un agente existente cuyo runtime ha sido desactivado para nuevas creaciones
+- **WHEN** un cliente consulta los modelos compatibles con el runtime de ese agente
+- **THEN** la API acepta el filtro y devuelve los modelos compatibles con ese runtime
+
+#### Scenario: Runtime desconocido
+- **WHEN** un cliente consulta compatibilidad usando un identificador ausente del registro
+- **THEN** la API rechaza el filtro como runtime no soportado
 
 ### Requirement: Ciclo de vida de la sesión IPC del bridge
 El daemon bridge de 24/7 SHALL mantener exactamente un par vivo de coprocesos de IPC (un lector y, si el runtime expone superficie de escritura, un escritor) por cada agente en ejecución con superficie stdio. La recuperación por «lector stale» SHALL solo dispararse cuando haya entrada realmente pendiente de entregar o el agente esté activo, y cada re-adjuntado SHALL terminar los coprocesos previos, sin duplicar el mensaje final de un turno.
