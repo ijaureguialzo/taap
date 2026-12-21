@@ -8,6 +8,7 @@ use App\Models\Agent;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -317,5 +318,86 @@ class CreateFormTest extends TestCase
         $agent = Agent::where('name', 'mi-agente')->first();
         $this->assertNotNull($agent, 'crear con un modelo de provider no sano debe ser permitido');
         $this->assertSame($m->id, $agent->model_id);
+    }
+
+    /* ────────── disponibilidad de runtimes (configure-agent-runtime-availability) ────────── */
+
+    public function test_form_lists_only_enabled_runtimes_as_options(): void
+    {
+        app(Settings::class)->setDisabledRuntimeIds(['pi', 'claude']);
+
+        $html = Livewire::test(Create::class)->html();
+
+        $this->assertStringNotContainsString('value="pi"', $html);
+        $this->assertStringNotContainsString('value="claude"', $html);
+        foreach (['hermes', 'codex', 'opencode'] as $rt) {
+            $this->assertStringContainsString('value="'.$rt.'"', $html);
+        }
+    }
+
+    public function test_initial_selection_recalculates_when_runtime_is_disabled(): void
+    {
+        app(Settings::class)->setDisabledRuntimeIds(['pi']);
+
+        $component = Livewire::test(Create::class, ['runtime' => 'pi']);
+
+        // pi ya no está habilitado: la selección inicial se recalcula.
+        $this->assertSame('hermes', $component->get('runtime'));
+    }
+
+    public function test_submit_fails_after_runtime_disabled_during_form(): void
+    {
+        $openai = $this->provider('openai', 'prov-openai');
+        $m = $this->model($openai, 'm-openai');
+
+        // Formulario abierto con runtime pi habilitado y modelo compatible.
+        $component = Livewire::test(Create::class, [
+            'name' => 'mi-agente',
+            'runtime' => 'pi',
+            'model_id' => $m->id,
+        ]);
+
+        // El admin deshabilita pi antes del envío (el panel seguía abierto).
+        app(Settings::class)->setDisabledRuntimeIds(['pi']);
+
+        $component->call('submit')->assertHasErrors('runtime');
+
+        $this->assertDatabaseMissing('agents', ['name' => 'mi-agente']);
+    }
+
+    public function test_submit_succeeds_when_runtime_still_enabled_at_submit(): void
+    {
+        $openai = $this->provider('openai', 'prov-openai');
+        $m = $this->model($openai, 'm-openai');
+
+        $component = Livewire::test(Create::class, [
+            'name' => 'mi-agente',
+            'runtime' => 'pi',
+            'model_id' => $m->id,
+        ])->call('submit');
+
+        // No hay errores de runtime: creación válida (el provision falla
+        // sin Docker, pero el agente queda persistido).
+        $agent = Agent::where('name', 'mi-agente')->first();
+        $this->assertNotNull($agent);
+        $this->assertSame('pi', $agent->runtime->value);
+    }
+
+    public function test_all_runtimes_disabled_shows_empty_state_and_rejects_submit(): void
+    {
+        app(Settings::class)->setDisabledRuntimeIds(AgentRuntime::supported());
+
+        $component = Livewire::test(Create::class, ['runtime' => 'pi']);
+
+        $this->assertNull($component->get('runtime'));
+        $this->assertSame([], $component->get('runtimes') ?? []);
+        $this->assertSame([], $component->get('templates') ?? []);
+
+        $html = $component->html();
+        $this->assertStringContainsString('No hay runtimes disponibles', $html);
+
+        $component->call('submit')->assertHasErrors('runtime');
+
+        $this->assertDatabaseMissing('agents', ['name' => 'mi-agente']);
     }
 }

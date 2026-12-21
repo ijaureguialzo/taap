@@ -121,4 +121,6 @@ return [
     'limits_invalid_cpu' => 'CPU debe ser un número entre 0 y 32.',
     'limits_invalid_memory' => 'Memoria debe tener formato Docker (p. ej. 512m, 1g, 1024k).',
     'limits_saved' => 'Límites aplicados: el contenedor se recrea con los nuevos valores.',
+    'no_runtimes' => 'No hay runtimes disponibles para crear agentes. Un administrador debe habilitarlos en Ajustes del sistema.',
+    'template_runtime_disabled' => 'El runtime de la plantilla «%name%» está deshabilitado; la plantilla no se ha aplicado.',
 ];

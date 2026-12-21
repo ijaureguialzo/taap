@@ -10,6 +10,14 @@
         <div class="alert alert-info">{{ __('agents.quota') }}</div>
     @endunless
 
+    @if ($noRuntimeAvailable)
+        {{-- Sin runtimes habilitados: estado vacío explicativo (D6). --}}
+        <div class="alert alert-warning">{{ __('agents.no_runtimes') }}</div>
+    @endif
+    @if ($templateError && $templates->isEmpty())
+        <div class="alert alert-danger">{{ $templateError }}</div>
+    @endif
+
     <div class="card">
         <div class="card-body">
             <form wire:submit="submit" class="needs-validation">
@@ -28,6 +36,9 @@
                             </button>
                         </div>
                         <div class="form-text">{{ __('agents.template_hint') }}</div>
+                        @if ($templateError)
+                            <div class="form-text text-danger">{{ $templateError }}</div>
+                        @endif
                     </div>
                 @endif
 
@@ -47,11 +58,14 @@
                 <div class="row">
                     <div class="col-md-4 mb-3">
                         <label class="form-label">{{ __('agents.runtime') }} *</label>
-                        <select wire:model.live="runtime" class="form-select">
+                        <select wire:model.live="runtime" class="form-select" @disabled(! $runtime)>
                             @foreach ($runtimes as $rt)
                                 <option value="{{ $rt }}">{{ \App\Enums\AgentRuntime::fromString($rt)->label() }}</option>
                             @endforeach
                         </select>
+                        @error('runtime')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
                     </div>
                     <div class="col-md-8 mb-3">
                         <label class="form-label">{{ __('agents.model') }} *</label>
@@ -74,8 +88,8 @@
                             @endforeach
                         </select>
                         @error('model_id')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                        @if ($discarded_model)
-                            {{-- El modelo se descartO al cambiar de runtime: explicar el porquE
+                        @if ($discarded_model && $runtime)
+                            {{-- El modelo se descarto al cambiar de runtime: explicar el porquE
                                  (antes desaparecia en silencio y el submit fallaba con un error
                                  generico que no llevaba a ningun sitio). --}}
                             <div class="form-text text-warning">{{
@@ -87,7 +101,7 @@
                                 ])
                             }}</div>
                         @endif
-                        @if ($models->isEmpty())
+                        @if ($runtime && $models->isEmpty())
                             {{-- Hint orientada: los modelos pueden EXISTIR y simplemente no
                                  ser compatibles con el runtime elegido. --}}
                             <div class="form-text">{{
@@ -136,7 +150,7 @@
                     <label class="form-check-label" for="autorestart">{{ __('agents.auto_restart') }}</label>
                 </div>
 
-                <button type="submit" class="btn btn-primary" @disabled(! $canCreate)>
+                <button type="submit" class="btn btn-primary" @disabled(! $canCreate || $runtime === null)>
                     <x-icon name="play-fill" class="me-1" />{{ __('agents.start') }}
                 </button>
             </form>

@@ -121,4 +121,6 @@ return [
     'limits_invalid_cpu' => 'CPU must be a number between 0 and 32.',
     'limits_invalid_memory' => 'Memory must use Docker format (e.g. 512m, 1g, 1024k).',
     'limits_saved' => 'Limits applied: the container is recreated with the new values.',
+    'no_runtimes' => 'No runtimes are available to create agents. An administrator must enable them in System settings.',
+    'template_runtime_disabled' => 'The runtime of the template "%name%" is disabled; the template was not applied.',
 ];

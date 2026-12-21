@@ -121,4 +121,6 @@ return [
     'limits_invalid_cpu' => 'CPU zenbaki bat izan behar du 0 eta 32 artean.',
     'limits_invalid_memory' => 'Memoria Docker formatuan izan behar du (adib. 512m, 1g, 1024k).',
     'limits_saved' => 'Gehienezkoak aplikatuak: edukiontzi berria gordeta da.',
+    'no_runtimes' => 'Agenteak sortzeko runtimeak ez daude eskuragarri. Sistemaren ezarpenetan administratzaile batek gaituta utziko ditu.',
+    'template_runtime_disabled' => '«%name%» txantiloiaren runtime desgaituta dago; txantiloia ez da aplikatuta.',
 ];

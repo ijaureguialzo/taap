@@ -8,6 +8,7 @@ use App\Enums\AgentStatus;
 use App\Models\Agent;
 use App\Models\AgentTemplate;
 use App\Models\Model;
+use App\Support\Settings;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -20,7 +21,8 @@ class Create extends Component
 
     public string $description = '';
 
-    public string $runtime = 'pi';
+    /** Runtime elegido; null si no hay runtimes habilitados (estado vacío). */
+    public ?string $runtime = null;
 
     public ?int $model_id = null;
 
@@ -45,6 +47,9 @@ class Create extends Component
     /** Plantilla seleccionada en el picker (null = sin plantilla). */
     public ?int $template_id = null;
 
+    /** Errores de plantilla (p. ej. runtime deshabilitado al aplicarla). */
+    public ?string $templateError = null;
+
     /** Nombre de la plantilla usada y aplicada (flash). */
     public ?string $last_template_name = null;
 
@@ -56,9 +61,46 @@ class Create extends Component
      *
      * @return list<string>
      */
+    /** Runtimes habilitados para crear agentes (lectura fresca del ajuste).
+     * @return list<string>
+     */
+    protected function enabledRuntimes(): array
+    {
+        return app(Settings::class)->enabledRuntimeIds();
+    }
+
+    /** @return list<string> */
     protected function compatibleProviderTypes(): array
     {
+        if ($this->runtime === null) {
+            return [];
+        }
+
         return AgentRuntime::fromString($this->runtime)->compatibleProviderTypes();
+    }
+
+    /**
+     * Carga inicial: selecciona el runtime habilitado (D4). Si el runtime
+     * actual ya no es habilitado, la selección se recalcula desde el
+     * registro; si no hay ninguno, la selección queda nula y los modelos se
+     * omiten por completo (sin resolver un runtime vacío).
+     */
+    public function mount(): void
+    {
+        $enabled = $this->enabledRuntimes();
+
+        if ($enabled === []) {
+            $this->runtime = null;
+            $this->model_id = null;
+            $this->discarded_model_id = null;
+
+            return;
+        }
+
+        if ($this->runtime === null || ! in_array($this->runtime, $enabled, true)) {
+            $this->runtime = $enabled[0];
+            $this->reconcileModelWithRuntime();
+        }
     }
 
     /**
@@ -71,6 +113,19 @@ class Create extends Component
      */
     public function updatedRuntime(): void
     {
+        $this->reconcileModelWithRuntime();
+    }
+
+    /** Comprobación de compatibilidad del modelo con el runtime actual. */
+    protected function reconcileModelWithRuntime(): void
+    {
+        if ($this->runtime === null) {
+            $this->model_id = null;
+            $this->discarded_model_id = null;
+
+            return;
+        }
+
         $runtime = AgentRuntime::fromString($this->runtime);
 
         if ($this->model_id !== null) {
@@ -109,10 +164,21 @@ class Create extends Component
      */
     public function applyTemplate(): void
     {
+        $this->templateError = null;
+
         if ($this->template_id !== null) {
             $template = AgentTemplate::where('owner_id', Auth::id())->find($this->template_id);
 
             if ($template) {
+                // Re-validar el runtime al aplicar (D5): un formulario abierto
+                // cuando el runtime estaba habilitado no debe aplicar una
+                // plantilla cuya runtime se deshabilitó después.
+                if (! in_array($template->runtime, $this->enabledRuntimes(), true)) {
+                    $this->templateError = __('agents.template_runtime_disabled', ['name' => $template->name]);
+
+                    return;
+                }
+
                 $this->runtime = $template->runtime;
                 $this->internet_enabled = $template->internet;
 
@@ -151,7 +217,7 @@ class Create extends Component
             // crear (unico global, estable — ver agent-slug-identity).
             'name' => ['required', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:500'],
-            'runtime' => ['required', Rule::in(AgentRuntime::supported())],
+            'runtime' => ['required', Rule::in($this->enabledRuntimes())],
             'model_id' => ['required', 'exists:models,id', function (string $attribute, mixed $value, \Closure $fail) {
                 $model = Model::with('provider')->find((int) $value);
                 if (! $model) {
@@ -222,21 +288,40 @@ class Create extends Component
 
     public function render(): View
     {
-        $models = Model::pickableForAgent(Model::with('provider')
-            ->whereHas('provider', fn ($q) => $q->whereIn('type', $this->compatibleProviderTypes()))
-            ->get())
-            ->keyBy('id');
+        $enabled = $this->enabledRuntimes();
+
+        // Selección nula (sin runtimes): no se resuelve un runtime vacío;
+        // la lista de modelos es vacía (D4).
+        $runtime = $this->runtime !== null ? AgentRuntime::fromString($this->runtime) : null;
+
+        $models = collect();
+        if ($runtime !== null) {
+            $models = Model::pickableForAgent(Model::with('provider')
+                ->whereHas('provider', fn ($q) => $q->whereIn('type', $runtime->compatibleProviderTypes()))
+                ->get())
+                ->keyBy('id');
+        }
+
         $discarded = $this->discarded_model_id !== null
             ? Model::with('provider')->find($this->discarded_model_id)
             : null;
 
+        // Plantillas visibles: solo las de runtimes habilitados (D5); las
+        // demás se conservan en el servicio pero no se muestran.
+        $templates = AgentTemplate::where('owner_id', Auth::id())
+            ->whereIn('runtime', $enabled)
+            ->orderBy('name')
+            ->get();
+
         return view('livewire.agents.create', [
             'models' => $models,
-            'runtimes' => AgentRuntime::supported(),
-            'templates' => AgentTemplate::where('owner_id', Auth::id())->orderBy('name')->get(),
+            'runtimes' => $enabled,
+            'runtime' => $this->runtime,
+            'templates' => $templates,
             'application_enabled' => $this->template_id !== null,
             'canCreate' => Auth::user()->canCreateAgent(),
             'discarded_model' => $discarded,
+            'noRuntimeAvailable' => $enabled === [],
         ]);
     }
 }
