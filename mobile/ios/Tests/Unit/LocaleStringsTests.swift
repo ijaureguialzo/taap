@@ -11,6 +11,7 @@ final class LocaleStringsTests: XCTestCase {
             "agents.title", "agents.new", "agents.empty", "agents.start", "agents.stop",
             "agents.model", "agents.internet", "agents.unhealthy",
             "agents.model_discarded", "agents.runtimes_load_error", "agents.model_incompatible",
+            "agents.no_runtimes", "agents.template_runtime_disabled", "agents.runtime_disabled",
             "status.idle", "status.working", "status.waiting-approval", "status.error",
             "chat.placeholder", "chat.approve", "chat.deny",
             "settings.title", "settings.model", "settings.internet",
@@ -71,5 +72,13 @@ final class LocalePreferenceTests: XCTestCase {
     func test_missingKeyFallsBackToEnglishThenKey() {
         // Clave inexistente en todas las tablas: devuelve la clave (modo dev).
         XCTAssertEqual(LocaleStrings.t("eu", "no.exists"), "no.exists")
+    }
+
+    func test_no_runtimes_and_template_errors_interpolate_name() {
+        // Las nuevas claves interpolan %name y distinguen los tres locales.
+        let rendered = LocaleStrings.t("es", "agents.template_runtime_disabled", vars: ["name": "Revisor"])
+        XCTAssertTrue(rendered.contains("Revisor"), "el nombre de la plantilla se interpola")
+        XCTAssertNotEqual(LocaleStrings.t("es", "agents.no_runtimes"), LocaleStrings.t("en", "agents.no_runtimes"))
+        XCTAssertNotEqual(LocaleStrings.t("en", "agents.runtime_disabled"), LocaleStrings.t("eu", "agents.runtime_disabled"))
     }
 }

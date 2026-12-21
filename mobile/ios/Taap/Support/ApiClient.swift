@@ -10,6 +10,9 @@ final class ApiClient {
         /// no es compatible con el runtime (el servidor aplica la regla en
         /// todo caso; la vista lo mapea a su cadena localizada).
         case incompatibleModel
+        /// 422 de validacion con error en `runtime`: el runtime ya no está
+        /// habilitado para creación (formulario obsoleto o creación directa).
+        case runtimeDisabled
 
         var errorDescription: String? {
             switch self {
@@ -17,6 +20,7 @@ final class ApiClient {
             case .network(let msg): return msg
             case .notAuthenticated: return "Sesión no válida"
             case .incompatibleModel: return "El modelo no es compatible con este runtime"
+            case .runtimeDisabled: return "El runtime ya no está habilitado para crear agentes"
             }
         }
     }
@@ -100,6 +104,13 @@ final class ApiClient {
                let validation = try? JSONDecoder().decode(ApiValidationErrors.self, from: data),
                validation.errors?["model_id"] != nil {
                 throw ApiError.incompatibleModel
+            }
+            // 422 con error en `runtime`: el runtime se deshabilitó (o el
+            // formulario estaba obsoleto). Se expone como un error propio.
+            if http.statusCode == 422,
+               let validation = try? JSONDecoder().decode(ApiValidationErrors.self, from: data),
+               validation.errors?["runtime"] != nil {
+                throw ApiError.runtimeDisabled
             }
             let msg = (try? JSONDecoder().decode([String: String].self, from: data))?["message"]
                 ?? (try? JSONDecoder().decode(ApiMessage.self, from: data))?.message

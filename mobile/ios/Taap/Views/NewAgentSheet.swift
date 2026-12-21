@@ -7,10 +7,13 @@ struct NewAgentSheet: View {
     var onCreated: (Int) -> Void
 
     @State private var name = ""
-    /// Runtimes del REGISTRO del servicio (GET /v1/runtimes), no
-    /// hardcodeados (spec agent-runtimes / ios-client "Runtimes desde el
-    /// servicio"). Vacio + error visible si la carga falla (design D6).
+    /// Runtimes HABILITADOS recibidos del servicio (GET /v1/runtimes ya
+    /// vienen filtrados por disponibilidad; spec agent-runtimes / ios-client
+    /// "Runtimes desde el servicio"). Nunca hardcodeados.
     @State private var runtimes: [RuntimeDTO] = []
+    /// Estado de la carga de runtimes (D6): una lista vacía VÁLIDA
+    /// (todos deshabilitados) se distingue de un fallo de carga.
+    @State private var loadState: RuntimeAvailability.RuntimesLoadState = .loading
     @State private var runtime: String?
     @State private var models: [ModelDTO] = []
     @State private var modelId: Int?
@@ -31,6 +34,12 @@ struct NewAgentSheet: View {
         templates.first(where: { $0.id == selectedTemplateId })
     }
 
+    /// Estado vacío (todos deshabilitados): lista vacía válida, no un
+    /// error de carga (D6).
+    private var showNoRuntimesState: Bool {
+        RuntimeAvailability.isEmptyState(loadState)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -38,12 +47,23 @@ struct NewAgentSheet: View {
                     TextField("mi-agente", text: $name)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    // Picker construido desde la API: los runtimes exactos
-                    // del registro, con las etiquetas de registro.
-                    Picker("Runtime", selection: $runtime) {
-                        ForEach(runtimes) { rt in
-                            Text(rt.label).tag(Optional(rt.id))
+                    // Picker construido desde la API: los runtimes HABILITADOS
+                    // (ya filtrados por el servicio), con las etiquetas de registro.
+                    if !runtimes.isEmpty {
+                        Picker("Runtime", selection: $runtime) {
+                            ForEach(runtimes) { rt in
+                                Text(rt.label).tag(Optional(rt.id))
+                            }
                         }
+                    }
+
+                    // Estado vacío (todos deshabilitados): explicación y
+                    // creación deshabilitada (D6). Distinto de un error de
+                    // carga, que conserva su mensaje actual.
+                    if showNoRuntimesState {
+                        Text(appState.t("agents.no_runtimes"))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                     if !templates.isEmpty {
                         Picker(appState.t("agents.template"), selection: $selectedTemplateId) {
@@ -143,35 +163,69 @@ struct NewAgentSheet: View {
 
     // MARK: - Carga
 
-    /// Primer carga: runtimes del registro, plantillas del usuario (best
-    /// effort) y, con el primero, los modelos filtrados. Fallo de runtimes →
-    /// error visible + creacion deshabilitada (sin fallback hardcodeado).
+    /// Carga inicial (D4/D6): runtimes habilitados del servicio, plantillas
+    /// filtradas por ellos y selección inicial sobre lo habilitado. Se
+    /// distingue lista vacía válida (todos deshabilitados) de fallo de carga
+    /// (que conserva su mensaje de error actual, sin fallback hardcodeado).
     private func loadRuntimesAndModels() async {
+        loadState = .loading
         do {
             let list = try await appState.api.runtimes()
+            loadState = .loaded(list)
             runtimes = list
             error = nil
-            // Plantillas: best-effort (sin ellas, la creación funciona igual).
-            templates = (try? await appState.api.templates()) ?? []
-            if let first = list.first, runtime == nil {
+            // Plantillas: best-effort, filtradas por los runtimes habilitados
+            // recibidos (D5). Toda plantilla se conserva en el servicio; solo
+            // se oculta del selector.
+            let allTemplates = (try? await appState.api.templates()) ?? []
+            templates = RuntimeAvailability.visibleTemplates(
+                allTemplates,
+                enabledRuntimeIds: RuntimeAvailability.enabledRuntimeIds(list)
+            )
+            // Selección inicial recalculada si el runtime actual ya no es
+            // habilitado (D4); sin habilitados, la selección queda nula.
+            let current = runtime
+            let next = RuntimeAvailability.initialRuntime(current: current, enabledRuntimes: list)
+            if next != current {
                 // Fijar el runtime dispara .onChange -> carga los modelos.
-                runtime = first.id
+                runtime = next
             } else {
                 // Runtime ya fijado (path defensivo; p. ej. vista re-montada
                 // con estado previo): la carga no depende de onChange.
                 await refreshForRuntime(runtime ?? "")
             }
         } catch {
+            loadState = .failed
             runtimes = []
             models = []
+            runtime = nil
             self.error = appState.t("agents.runtimes_load_error")
         }
     }
 
     /// Aplica una plantilla: runtime, modelo e Internet. El modelo solo se
-    /// aplica si sigue siendo compatible con su runtime.
+    /// aplica si sigue siendo compatible con su runtime. Antes de aplicar,
+    /// se re-valida su runtime contra la disponibilidad AHORA (D5): el
+    /// formulario pudo abrirse con el runtime habilitado y el admin lo
+    /// deshabilitara despues; en ese caso la plantilla no se aplica ni se
+    /// borra y se muestra un error claro.
     private func applyTemplate() async {
         guard let template = selectedTemplate else { return }
+
+        // Re-fetch best-effort (fallback: la lista ya recibida); el servidor
+        // sigue siendo la autoridad al crear.
+        let freshEnabled: Set<String>
+        do {
+            freshEnabled = RuntimeAvailability.enabledRuntimeIds(try await appState.api.runtimes())
+        } catch {
+            freshEnabled = RuntimeAvailability.enabledRuntimeIds(runtimes)
+        }
+
+        guard RuntimeAvailability.isTemplateApplicable(template, enabledRuntimeIds: freshEnabled) else {
+            error = appState.t("agents.template_runtime_disabled", vars: ["name": template.name])
+            return
+        }
+
         applyingTemplate = true
 
         runtime = template.runtime
@@ -281,6 +335,8 @@ struct NewAgentSheet: View {
 
     private func create() async {
         guard let modelId, let runtime else { return }
+        // Sin runtimes seleccionables (todos deshabilitados) la creación no
+        // ocurre; el estado vacío ya lo indica en la UI.
         busy = true
         error = nil
         let (cpu, memory, limitsError) = parseLimits()
@@ -301,11 +357,13 @@ struct NewAgentSheet: View {
             await appState.refreshAgents()
             onCreated(agent.id)
         } catch let error as ApiClient.ApiError {
-            // El 422 de formato (el servidor lo aplica en todo caso) se
-            // muestra con la cadena localizada, no el crudo de Laravel.
+            // El 422 de formato / runtime (el servidor lo aplica en todo
+            // caso) se muestra con la cadena localizada, no el crudo de Laravel.
             self.error = error == .incompatibleModel
                 ? appState.t("agents.model_incompatible")
-                : error.localizedDescription
+                : error == .runtimeDisabled
+                    ? appState.t("agents.runtime_disabled")
+                    : error.localizedDescription
         } catch {
             self.error = error.localizedDescription
         }
