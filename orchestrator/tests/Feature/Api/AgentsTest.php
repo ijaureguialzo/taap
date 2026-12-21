@@ -4,11 +4,13 @@ namespace Tests\Feature\Api;
 
 use App\Agents\AgentManager;
 use App\Agents\EgressSync;
+use App\Enums\AgentRuntime;
 use App\Enums\AgentStatus;
 use App\Models\Agent;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -529,5 +531,88 @@ class AgentsTest extends TestCase
             'name' => $agent->name,
             'allowed_sites' => ['example.com'],
         ])->assertOk();
+    }
+
+    /* ────────── disponibilidad de runtimes (configure-agent-runtime-availability) ────────── */
+
+    public function test_store_rejects_disabled_runtime_with_422_without_creating_or_provisioning(): void
+    {
+        $openai = $this->provider('openai', 'prov-openai');
+        $model = $this->model($openai, 'm-openai');
+
+        app(Settings::class)->setDisabledRuntimeIds(['pi']);
+
+        $manager = $this->createMock(AgentManager::class);
+        $manager->expects($this->never())->method('provision');
+
+        $this->app->instance(AgentManager::class, $manager);
+
+        $this->postJson('/api/v1/agents', [
+            'name' => 'mi-agente',
+            'runtime' => 'pi',
+            'model_id' => $model->id,
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('agents', 0);
+    }
+
+    public function test_store_rejects_stale_form_when_runtime_disabled_before_submit(): void
+    {
+        // El formulario se abrió con pi habilitado (el runtime sigue en el
+        // registro): la creación válida se hace antes de la desactivación…
+        $this->postJson('/api/v1/agents', [
+            'name' => 'agente-antes',
+            'runtime' => 'pi',
+        ])->assertCreated();
+
+        // …y después, cuando el admin deshabilita pi, el mismo formulario
+        // (runtime obsoleto en el payload) ya no puede crearlo.
+        app(Settings::class)->setDisabledRuntimeIds(['pi']);
+
+        $this->postJson('/api/v1/agents', [
+            'name' => 'agente-despues',
+            'runtime' => 'pi',
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseMissing('agents', ['name' => 'agente-despues']);
+    }
+
+    public function test_all_runtimes_disabled_rejects_every_creation(): void
+    {
+        app(Settings::class)->setDisabledRuntimeIds(AgentRuntime::supported());
+
+        $this->postJson('/api/v1/agents', [
+            'name' => 'sin-runtime',
+            'runtime' => 'pi',
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('agents', 0);
+    }
+
+    public function test_update_of_agent_with_disabled_runtime_is_unchanged(): void
+    {
+        // El runtime desactivado para creación NO debe afectar a la edición
+        // de un agente existente (D2: update no cambia).
+        app(Settings::class)->setDisabledRuntimeIds(['pi']);
+
+        $openai = $this->provider('openai', 'prov-openai');
+        $mOne = $this->model($openai, 'm-one');
+        $mTwo = $this->model($openai, 'm-two');
+
+        $agent = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'runtime' => 'pi',
+            'model_id' => $mOne->id,
+            'status' => AgentStatus::Offline,
+        ]);
+
+        $this->putJson("/api/v1/agents/{$agent->id}", [
+            'name' => $agent->name,
+            'model_id' => $mTwo->id,
+        ])->assertOk();
+
+        $agent->refresh();
+        $this->assertSame($mTwo->id, $agent->model_id);
+        $this->assertSame('pi', $agent->runtime->value);
     }
 }

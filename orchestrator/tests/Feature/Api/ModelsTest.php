@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\Model;
 use App\Models\ModelProvider;
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -156,5 +157,20 @@ class ModelsTest extends TestCase
         $stored = Model::where('provider_id', $openai->id)->where('model_id', 'm-decision')->first();
         $this->assertNotNull($stored);
         $this->assertSame(['decision'], $stored->capabilities);
+    }
+
+    public function test_models_filter_still_accepts_disabled_runtime(): void
+    {
+        // El runtime desactivado para creación NO afecta a la consulta de
+        // compatibilidad de modelos ni a la de agentes persistidos (D2).
+        app(Settings::class)->setDisabledRuntimeIds(['pi']);
+
+        $openai = $this->provider('openai', 'prov-openai');
+        $mOpenai = $this->model($openai, 'm-openai');
+
+        $this->assertSame([$mOpenai->id], $this->ids('pi'));
+
+        // Un runtime desconocido sigue rechazado como no soportado.
+        $this->getJson('/api/v1/models?runtime=no-runtime')->assertUnprocessable();
     }
 }

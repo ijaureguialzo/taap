@@ -15,6 +15,7 @@ use App\Models\Agent;
 use App\Models\Model;
 use App\Services\AuditLogger;
 use App\Support\AllowedSites;
+use App\Support\Settings;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,10 +41,15 @@ class AgentController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // La disponibilidad es administrativa (D1/D2): la creación exige un
+        // runtime habilitado; el registro interno sigue intacto para el resto
+        // de la API.
+        $enabled = app(Settings::class)->enabledRuntimeIds();
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:64'],
             'description' => ['nullable', 'string', 'max:500'],
-            'runtime' => ['required', 'in:'.implode(',', AgentRuntime::supported())],
+            'runtime' => ['required', Rule::in($enabled)],
             'model_id' => ['nullable', 'integer', 'exists:models,id', fn ($attribute, $value, Closure $fail) => $this->assertModelFormatCompatible($request, $value, $request->input('runtime'), $fail)],
             'system_prompt' => ['nullable', 'string', 'max:20000'],
             'internet_enabled' => ['boolean'],
