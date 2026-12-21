@@ -117,6 +117,15 @@ class IndexContainerControlsTest extends TestCase
         return null;
     }
 
+    protected function rowDeleteButtonHtml(string $html, int $agentId): ?string
+    {
+        if (preg_match('/<button[^>]*wire:click="deleteAgent\('.$agentId.'\)"[^>]*>/', $html, $m)) {
+            return $m[0];
+        }
+
+        return null;
+    }
+
     protected function bulkButtonHtml(string $html, string $method): ?string
     {
         if (preg_match('/<button[^>]*wire:click="'.$method.'\(\)"[^>]*>/', $html, $m)) {
@@ -222,6 +231,146 @@ class IndexContainerControlsTest extends TestCase
 
         $test->call('toggleSelect', $other->id);
         $this->assertNotContains($other->id, $test->get('selected') ?? []);
+    }
+
+    /* ---------------- borrado por fila ---------------- */
+
+    public function test_user_deletes_own_agent_from_row(): void
+    {
+        $user = User::factory()->create();
+        $owned = Agent::factory()->create([
+            'owner_id' => $user->id,
+            'name' => 'Propiedad',
+            'runtime' => AgentRuntime::Pi,
+            'status' => AgentStatus::Idle,
+            'container_name' => 'taap-agent-owned-test',
+        ]);
+
+        $this->actingAs($user);
+        $this->user = $user;
+
+        $test = $this->index();
+        $test->call('deleteAgent', $owned->id);
+
+        $this->assertSoftDeleted('agents', ['id' => $owned->id]);
+        $this->assertDatabaseMissing('audit_log', [
+            'action' => 'agent.destroyed',
+            'target_id' => (string) $owned->id,
+        ]);
+        $this->assertStringContainsString('eliminado', $test->html());
+    }
+
+    public function test_admin_deletes_another_users_agent_from_row_with_audit(): void
+    {
+        $owner = User::factory()->create();
+        $other = Agent::factory()->create([
+            'owner_id' => $owner->id,
+            'name' => 'Ajena',
+            'runtime' => AgentRuntime::Pi,
+            'status' => AgentStatus::Idle,
+            'container_name' => 'taap-agent-other-test',
+        ]);
+
+        $test = $this->index();
+        $test->call('deleteAgent', $other->id);
+
+        $this->assertSoftDeleted('agents', ['id' => $other->id]);
+        $this->assertDatabaseHas('audit_log', [
+            'actor_id' => $this->user->id,
+            'action' => 'agent.destroyed',
+            'target_type' => 'agent',
+            'target_id' => (string) $other->id,
+        ]);
+    }
+
+    public function test_non_admin_cannot_delete_another_users_agent_from_row(): void
+    {
+        $owner = User::factory()->create();
+        $other = Agent::factory()->create([
+            'owner_id' => $owner->id,
+            'name' => 'Ajena',
+            'runtime' => AgentRuntime::Pi,
+            'status' => AgentStatus::Idle,
+            'container_name' => 'taap-agent-other-test',
+        ]);
+
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $this->user = $user;
+
+        $test = $this->index();
+        $test->call('deleteAgent', $other->id);
+
+        $this->assertNotSoftDeleted('agents', ['id' => $other->id]);
+        $this->assertDatabaseMissing('audit_log', [
+            'action' => 'agent.destroyed',
+            'target_id' => (string) $other->id,
+        ]);
+    }
+
+    public function test_row_deletion_failure_keeps_agent_and_flashes_error(): void
+    {
+        $manager = $this->createMock(AgentManager::class);
+        $manager->method('terminate')->willThrowException(new \RuntimeException('terminate failed'));
+        $this->app->instance(AgentManager::class, $manager);
+
+        $test = $this->index();
+        $test->call('deleteAgent', $this->agent->id);
+
+        $this->assertNotSoftDeleted('agents', ['id' => $this->agent->id]);
+        $this->assertStringContainsString('terminate failed', $test->html());
+    }
+
+    public function test_row_deletion_prunes_selection_and_live_status(): void
+    {
+        $test = $this->index();
+        $test->call('toggleSelect', $this->agent->id);
+        $test->call('receiveAgentEvent', [
+            'agent_id' => $this->agent->id,
+            'type' => 'status.change',
+            'payload' => ['status' => 'working'],
+        ]);
+
+        $test->call('deleteAgent', $this->agent->id);
+
+        $this->assertNotContains($this->agent->id, $test->get('selected') ?? []);
+        $this->assertArrayNotHasKey($this->agent->id, $test->get('liveStatus') ?? []);
+    }
+
+    public function test_last_agent_on_page_restores_valid_page(): void
+    {
+        // Ana (setUp) queda como el único agente de la página 2 (16 en total).
+        for ($i = 1; $i <= 15; $i++) {
+            $this->makeAgent(['name' => 'Plata '.$i]);
+        }
+
+        $test = $this->index();
+        $test->call('gotoPage', 2);
+
+        $test->call('deleteAgent', $this->agent->id);
+
+        $html = $test->html();
+        $this->assertStringContainsString('data-agent-count="15"', $html, 'la lista vuelve a la página 1 con resultados');
+        $this->assertNotContains($this->agent->id, $test->get('selected') ?? []);
+    }
+
+    public function test_row_delete_button_renders_confirm_in_all_languages(): void
+    {
+        foreach ([
+            'es' => 'Eliminar el agente, su contenedor y su área persistente',
+            'en' => 'Delete the agent, its container and its persistent area',
+            'eu' => 'Ezabatu agentea, bere kontainailea eta bere datu-eremua',
+        ] as $locale => $expected) {
+            app()->setLocale($locale);
+
+            $html = $this->index()->html();
+
+            $button = $this->rowDeleteButtonHtml($html, $this->agent->id);
+            $this->assertNotNull($button, "el botón de borrado por fila existe en '$locale'");
+            $this->assertStringContainsString($expected, $button, "el botón muestra el aviso en '$locale'");
+        }
+
+        app()->setLocale('es');
     }
 
     /* ---------------- selección ---------------- */
@@ -411,6 +560,199 @@ class IndexContainerControlsTest extends TestCase
             $this->assertNotNull($button);
             $this->assertStringNotContainsString('disabled', $button, "el botón {$method} se activa con selección");
         }
+    }
+
+    /* ---------------- borrado masivo ---------------- */
+
+    public function test_bulk_delete_operates_across_pages_and_prunes_selection(): void
+    {
+        // Ana (setUp) + 17 agentes: la página 2 tiene los 3 más antiguos.
+        for ($i = 1; $i < 18; $i++) {
+            $this->makeAgent(['name' => 'Plata '.$i]);
+        }
+
+        $test = $this->index();
+        $test->call('toggleSelectAll');
+
+        $selected = $test->get('selected') ?? [];
+        $this->assertSame(18, count($selected), 'la selección abarca las dos páginas');
+
+        $test->call('deleteSelected');
+
+        foreach ($selected as $id) {
+            $this->assertSoftDeleted('agents', ['id' => (int) $id]);
+        }
+        $this->assertSame([], $test->get('selected') ?? [], 'la selección queda limpia');
+    }
+
+    public function test_bulk_delete_audits_admin_per_success(): void
+    {
+        $other = Agent::factory()->create([
+            'owner_id' => $this->user->id,
+            'name' => 'Segundo',
+            'runtime' => AgentRuntime::Pi,
+            'status' => AgentStatus::Stopped,
+            'container_name' => 'taap-agent-second-test',
+        ]);
+
+        $test = $this->index();
+        $test->set('selected', [$this->agent->id, $other->id]);
+        $test->call('deleteSelected');
+
+        $this->assertSoftDeleted('agents', ['id' => $this->agent->id]);
+        $this->assertSoftDeleted('agents', ['id' => $other->id]);
+        $this->assertDatabaseHas('audit_log', [
+            'actor_id' => $this->user->id,
+            'action' => 'agent.destroyed',
+            'target_id' => (string) $this->agent->id,
+        ]);
+        $this->assertDatabaseHas('audit_log', [
+            'actor_id' => $this->user->id,
+            'action' => 'agent.destroyed',
+            'target_id' => (string) $other->id,
+        ]);
+    }
+
+    public function test_bulk_delete_is_limited_to_owned_agents_for_non_admin(): void
+    {
+        $owner = User::factory()->create();
+        $other = Agent::factory()->create([
+            'owner_id' => $owner->id,
+            'name' => 'Ajena',
+            'runtime' => AgentRuntime::Pi,
+            'status' => AgentStatus::Stopped,
+            'container_name' => 'taap-agent-other-bulk-test',
+        ]);
+
+        $user = User::factory()->create();
+        $owned = Agent::factory()->create([
+            'owner_id' => $user->id,
+            'name' => 'Propiedad',
+            'runtime' => AgentRuntime::Pi,
+            'status' => AgentStatus::Stopped,
+            'container_name' => 'taap-agent-owned-bulk-test',
+        ]);
+
+        $this->actingAs($user);
+        $this->user = $user;
+
+        $test = $this->index();
+        $test->set('selected', [$owned->id, $other->id]);
+        $test->call('deleteSelected');
+
+        $this->assertSoftDeleted('agents', ['id' => $owned->id]);
+        $this->assertNotSoftDeleted('agents', ['id' => $other->id]);
+        $this->assertDatabaseMissing('audit_log', [
+            'action' => 'agent.destroyed',
+            'target_id' => (string) $owned->id,
+        ]);
+    }
+
+    public function test_bulk_delete_continues_after_individual_failure_and_keeps_failed_selected(): void
+    {
+        $ok = $this->makeAgent(['name' => 'OK']);
+        $fail = $this->makeAgent(['name' => 'Fallido']);
+
+        // Que el borrado del fallido lance excepción: un mock propio con terminate().
+        $manager = $this->createMock(AgentManager::class);
+        $manager->method('terminate')->willReturnCallback(function (Agent $a) use ($fail) {
+            if ($a->id === $fail->id) {
+                throw new \RuntimeException('terminate failed');
+            }
+        });
+        $this->app->instance(AgentManager::class, $manager);
+
+        $test = $this->index();
+        $test->set('selected', [$this->agent->id, $ok->id, $fail->id]);
+        $test->call('deleteSelected');
+
+        $this->assertSoftDeleted('agents', ['id' => $this->agent->id]);
+        $this->assertSoftDeleted('agents', ['id' => $ok->id]);
+        $this->assertNotSoftDeleted('agents', ['id' => $fail->id]);
+        $this->assertSame([$fail->id], array_map('intval', $test->get('selected') ?? []), 'el fallido permanece seleccionado');
+
+        $html = $test->html();
+        $this->assertStringContainsString(
+            (string) __('agents.bulk_delete_result', ['deleted' => 2, 'failed' => 1]),
+            $html
+        );
+        $this->assertStringContainsString('terminate failed', $html, 'el error del lote aparece');
+    }
+
+    public function test_bulk_delete_button_state_and_confirm_in_all_languages(): void
+    {
+        foreach ([
+            'es' => '¿Eliminar 2 agentes?',
+            'en' => 'Delete 2 agents?',
+            'eu' => 'Ezabatu 2 agentea?',
+        ] as $locale => $expected) {
+            app()->setLocale($locale);
+
+            $test = $this->index();
+            $test->set('selected', [$this->agent->id, $this->makeAgent(['name' => 'Segundo'])->id]);
+
+            $html = $test->html();
+
+            $button = $this->bulkButtonHtml($html, 'deleteSelected');
+            $this->assertNotNull($button, "el botón «Eliminar seleccionados» existe en '$locale'");
+            $this->assertStringNotContainsString('disabled', $button, "el botón se activa con selección en '$locale'");
+            $this->assertStringContainsString($expected, $button, "el aviso de borrado masivo muestra el recuento en '$locale'");
+        }
+
+        app()->setLocale('es');
+    }
+
+    public function test_bulk_delete_button_disabled_without_selection_in_all_languages(): void
+    {
+        foreach (['es', 'en', 'eu'] as $locale) {
+            app()->setLocale($locale);
+
+            $html = $this->index()->html();
+
+            $button = $this->bulkButtonHtml($html, 'deleteSelected');
+            $this->assertNotNull($button, "el botón existe en '$locale'");
+            $this->assertStringContainsString('disabled', $button, "el botón está deshabilitado sin selección en '$locale'");
+        }
+
+        app()->setLocale('es');
+    }
+
+    public function test_bulk_delete_confirm_shows_count(): void
+    {
+        app()->setLocale('es');
+
+        $test = $this->index();
+        $test->set('selected', [$this->agent->id, $this->makeAgent(['name' => 'Segundo'])->id]);
+
+        $html = $test->html();
+        $button = $this->bulkButtonHtml($html, 'deleteSelected');
+
+        $this->assertNotNull($button);
+        $this->assertStringContainsString('¿Eliminar 2 agentes?', $button);
+    }
+
+    public function test_bulk_delete_result_alert_in_all_languages(): void
+    {
+        // El resumen del borrado masivo aparece en los tres idiomas.
+        $expected = [
+            'es' => '2 eliminados, 0 fallidos',
+            'en' => '2 deleted, 0 failed',
+            'eu' => '2 ezabatuta, 0 huts egin',
+        ];
+
+        foreach ($expected as $locale => $phrase) {
+            $a = $this->makeAgent(['name' => 'A-'.$locale]);
+            $b = $this->makeAgent(['name' => 'B-'.$locale]);
+            app()->setLocale($locale);
+
+            $test = $this->index();
+            $test->set('selected', [$a->id, $b->id]);
+            $test->call('deleteSelected');
+
+            $this->assertStringContainsString($phrase, $test->html(), "el resumen aparece en '$locale'");
+        }
+
+        app()->setLocale('es');
     }
 
     public function test_restart_from_row_does_not_require_quota_even_when_stopped(): void

@@ -99,6 +99,13 @@
                                         <x-icon name="arrow-repeat" class="me-1" />
                                         {{ __('agents.restart') }}
                                     </button>
+                                    <button class="btn btn-sm btn-outline-danger"
+                                            wire:click="deleteAgent({{ $agent->id }})"
+                                            data-confirm="{{ __('agents.delete_confirm') }}"
+                                            aria-label="{{ __('agents.delete') }}">
+                                        <x-icon name="trash3" class="me-1" />
+                                        {{ __('agents.delete') }}
+                                    </button>
                                 </td>
                                 <td class="text-end small text-muted">{{ $agent->ip ?? '—' }}</td>
                             </tr>
@@ -128,6 +135,13 @@
                                             <x-icon name="arrow-repeat" class="me-1" />
                                             {{ __('agents.restart_selected') }}
                                         </button>
+                                        <button class="btn btn-sm btn-outline-danger"
+                                                wire:click="deleteSelected()"
+                                                data-confirm="{{ __('agents.delete_selected_confirm', ['count' => $selectedCount]) }}"
+                                                @disabled($selectedCount === 0)>
+                                            <x-icon name="trash3" class="me-1" />
+                                            {{ __('agents.delete_selected') }}
+                                        </button>
                                     </div>
                                 </div>
                             </td>
@@ -143,6 +157,21 @@
     @endif
 
     <script>
+        // Confirmación de borrado (fila y masiva): un listener delegado en
+        // `document` para toda la vida de la página (un listener unido al
+        // nodo moría si el botón se reemplazaba). Idempotente por página.
+        (() => {
+            const FLAG = '__taapAgentsIndexConfirm';
+            if (window[FLAG]) return;
+            window[FLAG] = true;
+            document.addEventListener('click', (e) => {
+                const btn = e.target && e.target.closest ? e.target.closest('[data-confirm]') : null;
+                if (!btn) return;
+                if (!btn.closest('.agents-index')) return;
+                if (!window.confirm(btn.dataset.confirm)) e.preventDefault();
+            });
+        })();
+
         // Estado en vivo (4.1): un canal público `agent.{id}` por agente
         // visible, vía el helper compartido (re-suscripción 30 s +
         // connected). Antes usaba `Echo.private` (el canal difunde sin

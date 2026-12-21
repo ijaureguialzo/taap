@@ -5,10 +5,13 @@ namespace App\Livewire\Agents;
 use App\Agents\AgentManager;
 use App\Agents\QuotaExceededException;
 use App\Models\Agent;
+use App\Models\User;
+use App\Services\AuditLogger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -154,6 +157,86 @@ class Index extends Component
         } finally {
             $this->markRow($agent->refresh());
         }
+    }
+
+    /* ==================== operaciones de borrado ==================== */
+
+    /**
+     * Borrado por fila: solo agentes dentro del alcance del servidor.
+     * La consulta con alcance es la autorización real (los ids del navegador
+     * no lo son); un agente ajeno se ignora sin invocar la terminación.
+     */
+    public function deleteAgent(int $id): void
+    {
+        $agent = $this->scopedAgentsQuery()->whereKey($id)->first();
+        if (! $agent) {
+            return;
+        }
+
+        try {
+            $this->destroyAgent($agent, Auth::user());
+        } catch (\Throwable $e) {
+            report($e);
+            session()->flash('error', $e->getMessage());
+
+            return;
+        }
+
+        $this->removeDeletedAgent($agent->id);
+        session()->flash('success', __('agents.agent_deleted', ['name' => $agent->name]));
+        $this->resetPage();
+    }
+
+    /**
+     * Borrado masivo con mejor esfuerzo: cada agente pasa por el helper
+     * (terminación + soft delete + auditoría admin). Un fallo no detiene el
+     * lote; los fallidos se conservan en la selección para reintentar.
+     */
+    public function deleteSelected(): void
+    {
+        $user = Auth::user();
+        $deleted = 0;
+        $failed = 0;
+
+        foreach ($this->selectedAgents() as $agent) {
+            try {
+                $this->destroyAgent($agent, $user);
+                $this->removeDeletedAgent($agent->id);
+                $deleted++;
+            } catch (\Throwable $e) {
+                report($e);
+                session()->flash('error', $e->getMessage());
+                $failed++;
+            }
+        }
+
+        if ($deleted > 0) {
+            $this->resetPage();
+        }
+
+        session()->flash('success', __('agents.bulk_delete_result', ['deleted' => $deleted, 'failed' => $failed]));
+    }
+
+    /**
+     * Reproduce la semántica vigente de borrado (Settings, API destroy):
+     * primero terminación de recursos, después una transacción con soft
+     * delete y auditoría (solo admin). Sin transacción global: Docker y el
+     * sistema de archivos no participan en ella.
+     */
+    protected function destroyAgent(Agent $agent, User $user): void
+    {
+        $agentName = $agent->name;
+        $agentId = $agent->id;
+
+        app(AgentManager::class)->terminate($agent);
+
+        DB::transaction(function () use ($user, $agent, $agentId, $agentName) {
+            $agent->delete(); // soft delete (la fila)
+
+            if ($user->isAdmin()) {
+                app(AuditLogger::class)->log($user, 'agent.destroyed', 'agent', (string) $agentId, ['name' => $agentName]);
+            }
+        });
     }
 
     /* ==================== operaciones masivas ==================== */
@@ -322,5 +405,14 @@ class Index extends Component
     protected function markRow(Agent $agent): void
     {
         $this->liveStatus[$agent->id] = $agent->status->value;
+    }
+
+    /**
+     * Retira un agente eliminado de la selección y del estado en vivo.
+     */
+    protected function removeDeletedAgent(int $id): void
+    {
+        $this->selected = array_values(array_diff($this->selected, [$id]));
+        unset($this->liveStatus[$id]);
     }
 }

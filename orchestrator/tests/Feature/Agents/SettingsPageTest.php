@@ -102,7 +102,7 @@ class SettingsPageTest extends TestCase
         $this->assertStringContainsString('Añadir carpeta', $html);
 
         // Borrado con confirmación
-        $this->assertStringContainsString('Eliminar el agente y su contenedor', $html);
+        $this->assertStringContainsString('Eliminar el agente, su contenedor y su área persistente', $html);
         $this->assertStringContainsString('Eliminar', $html);
     }
 
